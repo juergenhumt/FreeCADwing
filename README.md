@@ -1,4 +1,4 @@
-
+FreeCADwing is open source software distributed under the GNU General Public License, version 3 or (at your option) any later version. The license text is in the file [General_Public_License_v3.txt](General_Public_License_v3.txt).
 
 FreeCADwing is a sequence of macros for FreeCAD that allow you to generate a tapered wing, the wing ribs and place the ribs in a drawing which you can export as an svg file to create e.g. the input for a laser cutter. The ribs can be cut for spars and to accomodate the aileron or a control flap.
 
