@@ -31,10 +31,11 @@ import FreeCAD as App
 #   cutout        wing at the cut-out of the trailing edge,
 #                 its cross-sections and the full root rib FreeCadWingStart
 #   tip           wing tip and its cross-sections          FreeCadWingStart
+#   whole         both halves of the wing with dihedral    FreeCadWingStart
 #   rib           ribs, flat                               FreeCadWingMkRib
 #   cut           ribs, solid and cut                      FreeCadWingCutSld
 #   prn           drawing                                  FreeCadWingPrnSld
-STEPS = ('loft', 'end', 'cutout', 'tip', 'rib', 'cut', 'prn')
+STEPS = ('loft', 'end', 'cutout', 'tip', 'whole', 'rib', 'cut', 'prn')
 
 
 def mark(obj, step, ribNo=None):
@@ -59,6 +60,11 @@ def marked(doc, *steps):
 def ribList(doc, *steps):
   # the ribs from root to tip
   return sorted([obj for obj in marked(doc, *steps) if 'RibNo' in obj.PropertiesList], key=lambda obj: obj.RibNo)
+
+
+def lofts(doc):
+  # all parts of the flat half of the wing, which the ribs are cut from
+  return [obj for obj in marked(doc, 'loft', 'cutout', 'tip') if obj.isDerivedFrom('Part::Loft')]
 
 
 def delSteps(doc, first):

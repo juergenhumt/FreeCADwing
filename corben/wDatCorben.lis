@@ -4,9 +4,9 @@
 2147  zOut   rib at the inner end of the aileron (strut connection)     3
 1371  scFi  inner wing chord     4
 1371  scFo  outer wing chord     5
-4.4   ddl   angle of dihedral    6   (not used by the macros)
+4.4   ddl   angle of dihedral    6   (only used with mirror = on)
 5     nRib  number of ribs between root and end of inner segment
 1371  scFi  inner wing chord     8
 1371  scFo  outer wing chord     9
-4.4   ddlo  outer angle of dihedral  10   (not used by the macros)
+4.4   ddlo  outer angle of dihedral  10   (only used with mirror = on)
 4     nRib  number of ribs between root and tip of outer segment

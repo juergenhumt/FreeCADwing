@@ -29,7 +29,7 @@ PRJ_FILE = 'wngProject.lis'
 SET_FILE = 'project.lis'
 TXT_KEYS = ('prjName', 'datFlName', 'prfl1Name', 'prfl2Name', 'template')
 NUM_KEYS = ('ribThk', 'plankThk', 'prnScale', 'prnMargin', 'prnGap', 'prnNum')
-OPT_KEYS = ('tipFlName', 'cutout') # may be missing
+OPT_KEYS = ('tipFlName', 'cutout', 'mirror')   # may be missing
 LST_KEYS = ('spar', 'aileron')     # any number of lines, also none
 
 
@@ -79,6 +79,12 @@ def rdCutout(val):
   return tk
 
 
+def rdOnOff(val):
+  if val.lower() not in ('on', 'off'):
+    raise ValueError('on or off needed')
+  return val.lower() == 'on'
+
+
 def rdPrjDat(flName=None):
   """
   returns a dictionary with all settings of the project. wkDir is returned as
@@ -106,6 +112,8 @@ def rdPrjDat(flName=None):
         prjData[key].append(rdAileron(val))
       elif key == 'cutout':
         prjData[key] = rdCutout(val)
+      elif key == 'mirror':
+        prjData[key] = rdOnOff(val)
       elif key in NUM_KEYS:
         prjData[key] = float(val)
       else:

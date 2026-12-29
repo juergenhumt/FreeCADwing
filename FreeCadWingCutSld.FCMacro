@@ -100,7 +100,7 @@ for k, rib in enumerate(ribs):
   FreeCAD.Console.PrintMessage(f'rib {k:3d}  z {zRib[k]:8.2f}  chord {chord[k]:8.2f}  {len(plns)} cuts\n')
 
 if FreeCAD.GuiUp:
-  for obj in marked(doc, 'loft', 'end', 'cutout', 'rib'):
+  for obj in marked(doc, 'loft', 'end', 'cutout', 'whole', 'rib'):
     obj.ViewObject.Visibility = False
 
 doc.recompute()

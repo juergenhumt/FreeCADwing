@@ -62,13 +62,18 @@ B)    Use FreeCADwing for your own projects
   data line
 - define the wing geometry in the geometry file (the file name is arbitrary). It contains 
   the data for both inner and outer wing section. The first number of each line counts, the
-  rest is a comment. Line 0, the first line, and the dihedral are currently not used. Outer 
+  rest is a comment. Line 0, the first line, is currently not used, the dihedral (degrees) 
+  only with mirror = on. Outer 
   wing data start in line 8, after the first nRib.
 - if the wing has a rounded tip create a file with its cross-sections and enter it as 
   tipFlName in project.lis. The tip is one solid, it is not cut and not drawn
 - if the trailing edge has a cut-out at the root enter cutout in project.lis: half width and
   depth in mm, the start of the lowered upper side in % of the chord and the thickness of 
   the edge in mm. Both profiles have to be the same. The spar positions refer to the chord without the cut-out
+- with mirror = on in project.lis (default: off) FreeCadWingStart also adds both halves of the wing with
+  dihedral (WingLeft, WingRight) and shows them instead of the flat half. They are only for 
+  viewing: the ribs are made from the flat half, and the next macros hide the whole wing. To 
+  see it again select WingLeft and WingRight in the model tree and press the space bar
 - enter names, spars and ailerons in project.lis
 - enter the directory in wngProject.lis and run the four macros
 

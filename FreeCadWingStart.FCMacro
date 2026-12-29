@@ -35,12 +35,13 @@ import importAirfoilDAT
 import Part
 from utilFCD2 import rdTipDat, rdWngDat
 from wngProject import rdPrjDat
-from wngUtil import cutPrfl, findDoc, mark, prjFile, setRibNo
+from wngUtil import cutPrfl, findDoc, lofts, mark, marked, prjFile, setRibNo
 
 # this FreeCadWing module generates the end ribs of the 
 # two wing sections and the surface by lofting the ribs.
 # If project.lis has an entry tipFlName the wing tip is added, with an entry
-# cutout the trailing edge is cut out at the root
+# cutout the trailing edge is cut out at the root. Only with mirror = on
+# both halves of the wing are added with dihedral. The ribs are made from the flat half
 #
 
 
@@ -128,6 +129,33 @@ def mkLoft(sctn, step):
   return loft
 
 
+def mkWhole():
+  # Both halves of the wing. For the dihedral the cross-sections are only shifted
+  # upwards, not turned. So the halves fit together at the root and the span does
+  # not change. x points aft and y upwards, the left half is at positive z
+  datFl = prjData['wkDir'] + prjData['datFlName']
+  inr, out = rdWngDat(datFl, 0), rdWngDat(datFl, 1)
+  z0, z1 = inr[2], out[2]
+  t0, t1 = [math.tan(math.radians(wDat[6])) for wDat in (inr, out)]
+
+  left = []
+  for loft in lofts(doc):
+    if loft.Shape.BoundBox.Center.z < z1:
+      tn, yOfs = t0, -z0*t0
+    else:
+      tn, yOfs = t1, (z1 - z0)*t0 - z1*t1
+    mat = FreeCAD.Matrix(1,0,0,0,  0,1,tn,yOfs,  0,0,1,0,  0,0,0,1)
+    left.append(loft.Shape.transformGeometry(mat))
+  right = [shp.mirror(FreeCAD.Vector(0,0,z0), FreeCAD.Vector(0,0,1)) for shp in left]
+
+  for name, shps in (('WingLeft', left), ('WingRight', right)):
+    obj = mark(doc.addObject('Part::Feature', name), 'whole')
+    obj.Shape = Part.makeCompound(shps)
+  if FreeCAD.GuiUp:
+    for obj in marked(doc, 'loft', 'end', 'cutout', 'tip'):
+      obj.ViewObject.Visibility = False
+
+
 bs1 = rdPrfl(prjData['prfl1Name'])
 bs2 = rdPrfl(prjData['prfl2Name'])
 
@@ -153,6 +181,11 @@ if 'tipFlName' in prjData:
   if FreeCAD.GuiUp:
     for obj in tip[1:]:
       obj.ViewObject.Visibility = False
+
+# off, if there is no entry mirror
+if prjData.get('mirror', False):
+  mkWhole()
+  doc.recompute()
 
 if FreeCAD.GuiUp:
   FreeCADGui.activeDocument().activeView().viewDefaultOrientation()

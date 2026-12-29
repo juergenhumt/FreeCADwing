@@ -35,6 +35,7 @@ import Draft
 from utilFCD2 import rdWngDat
 from wngProject import rdPrjDat
 from wngUtil import delSteps, mark, marked, openDoc, setRibNo
+from wngUtil import lofts as allLofts
 
 # this FreeCadWing module generates the ribs between the ends of the two wing
 # sections by cutting the lofts. If it is run again, e.g. after a change of the
@@ -81,6 +82,13 @@ doc.recompute()
 
 if FreeCAD.GuiUp:
   rec.ViewObject.Visibility = False
+  # the ribs are in the flat half, show it instead of the whole wing
+  whole = marked(doc, 'whole')
+  for obj in whole:
+    obj.ViewObject.Visibility = False
+  if whole:
+    for obj in allLofts(doc):
+      obj.ViewObject.Visibility = True
 
 FreeCAD.Console.PrintMessage(f'{kRib + 1} ribs, number 0 (root) to {kRib} (tip)\n')
 doc.save()
