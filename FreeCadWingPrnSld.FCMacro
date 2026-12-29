@@ -20,9 +20,18 @@
 #
 
 import FreeCAD
+# wngProject.py reads the project name, the work directory and the names of the
+# input files from wngProject.lis. Both files are in the directory of this macro,
+# which is added to the search path for the modules imported below
+import os, sys
+for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
+  if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
+    if mcDir not in sys.path:
+      sys.path.append(mcDir)
+    break
+from wngProject import rdPrjDat
 import Part
 import TechDraw
-import _pickle as pickle
 # this macro places all ribs on an svg page.
 
 apcP = App.Console.PrintMessage
@@ -30,20 +39,7 @@ doc = App.ActiveDocument
 apcP = App.Console.PrintMessage
 
 
-dataDir = '/home/jhumt/Flight/FreeCad/monoWing/data/'
-
-prjFname  = 'prjData.dat'
-prjFlName = dataDir + prjFname
-
-firstrunDICT = True
-if firstrunDICT:
-  prjF = open(prjFlName,'rb')
-  prjData = pickle.load(prjF)
-  prjF.close()
-
-
-
-# prjData={"prjName": prjName, "wkDir": wkDir, "datFlName": datFlName}
+prjData = rdPrjDat()
 prjName = prjData["prjName"]
 wkDir   = prjData["wkDir"]
 datFlName = wkDir + prjData["datFlName"]

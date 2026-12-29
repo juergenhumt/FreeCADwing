@@ -20,6 +20,7 @@
 # 
 
 from math import atan, degrees
+import os
 import numpy as np
 import scipy.optimize as sp
 import FreeCAD as App
@@ -31,7 +32,8 @@ def clltRib(App, kEnd, dxMax=0, dtSpr=0):
   # dtSpr  spar taper, the spar width at the tip is smaller than the root by dtSpr
   doc = App.ActiveDocument
 
-  oF = open('/home/jhumt/Flight/FreeCad/monoWing/sclRib.lis','w')
+  # the list is written to the directory of the FreeCAD file
+  oF = open(os.path.join(os.path.dirname(App.ActiveDocument.FileName), 'sclRib.lis'),'w')
   apcP = App.Console.PrintMessage
   objList = doc.Objects
   cList = []

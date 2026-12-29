@@ -21,10 +21,19 @@
 
 
 import FreeCAD
+# wngProject.py reads the project name, the work directory and the names of the
+# input files from wngProject.lis. Both files are in the directory of this macro,
+# which is added to the search path for the modules imported below
+import os, sys
+for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
+  if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
+    if mcDir not in sys.path:
+      sys.path.append(mcDir)
+    break
+from wngProject import rdPrjDat
 from FreeCAD import Base
 import Draft
 import Part
-import _pickle as pickle
 import importAirfoilDAT
 from utilFCD2 import splitStr
 from utilFCD2 import rdWngDat
@@ -34,22 +43,19 @@ from utilFCD2 import rdWngDat
 #
 
 
-prjName = "MonoWingMk2"
-
-wkDir = '/home/jhumt/Flight/FreeCad/monoWing/ex2/'
-
-datFlName = 'wDat19928.lis'
+prjData = rdPrjDat()
+prjName   = prjData["prjName"]
+wkDir     = prjData["wkDir"]
+datFlName = prjData["datFlName"]
 
 # profiles
-prfl1Name = "profile_SD7062-il.dat"
-prfl2Name = "profile_SD7032-099-88.dat"
+prfl1Name = prjData["prfl1Name"]
+prfl2Name = prjData["prfl2Name"]
 
 # set to +1 to write debug output
 infWrt = -1
 
 # ==== no changes below this line ======
-dataDir = '/home/jhumt/Flight/FreeCad/monoWing/data/'
-
 prfl1Name = wkDir + prfl1Name
 prfl2Name = wkDir + prfl2Name
 flName    = wkDir + datFlName
@@ -160,10 +166,3 @@ for jTst in range(2):
 
 flName = wkDir + prjName + ".FCStd"
 App.getDocument("Unnamed").saveAs(u"/" + flName)
-
-prjFname = dataDir + 'prjData.dat'
-prjF = open(prjFname,'wb')
-
-prjData={"prjName": prjName, "wkDir": wkDir, "datFlName": datFlName}
-pickle.dump(prjData, prjF)
-prjF.close()

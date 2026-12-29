@@ -1,0 +1,17 @@
+# Input of the FreeCADwing macros: which wing is built and where its files are.
+# All macros read this file, it has to be in the same directory as wngProject.py.
+# name = value, everything behind # is a comment
+
+# rectangular part of the Corben Super Ace wing
+wkDir     = corben                      # work directory, absolute or relative to this file
+prjName   = CorbenWing                  # name of the FreeCAD file, without .FCStd
+datFlName = wDatCorben.lis              # wing geometry, in wkDir
+prfl1Name = clarky_closed.dat           # profile at the root, in wkDir
+prfl2Name = clarky_closed.dat           # profile of the outer section, in wkDir
+
+# test case
+# wkDir     = ex2
+# prjName   = MonoWingMk2
+# datFlName = wDat19928.lis
+# prfl1Name = profile_SD7062-il.dat
+# prfl2Name = profile_SD7032-099-88.dat

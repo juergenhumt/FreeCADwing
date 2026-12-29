@@ -20,26 +20,28 @@
 #
 
 
+import FreeCAD
+# wngProject.py reads the project name, the work directory and the names of the
+# input files from wngProject.lis. Both files are in the directory of this macro,
+# which is added to the search path for the modules imported below
+import os, sys
+for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
+  if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
+    if mcDir not in sys.path:
+      sys.path.append(mcDir)
+    break
+from wngProject import rdPrjDat
 import Draft
+import Part
 from BOPTools import BOPFeatures
 from math import tan, atan, degrees, radians, sqrt
-import _pickle as pickle
 from wngUtil import clltRib
 
 
 apcP = App.Console.PrintMessage
 
 
-dataDir = '/home/jhumt/Flight/FreeCad/monoWing/data/'
-
-prjFname  = 'prjData.dat'
-prjFlName = dataDir + prjFname
-
-firstrunDICT = True
-if firstrunDICT:
-  prjF = open(prjFlName,'rb')
-  prjData = pickle.load(prjF)
-  prjF.close()
+prjData = rdPrjDat()
 
 prjName = prjData["prjName"]
 wkDir   = prjData["wkDir"]

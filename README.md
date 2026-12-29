@@ -3,7 +3,7 @@
 FreeCADwing is a sequence of macros for FreeCAD that allow you to generate a tapered wing, the wing ribs and place the ribs in a drawing which you can export as an svg file to create e.g. the input for a laser cutter. In this version, v2.0.0, the ribs are cut for the main spar and to accomodate the aileron or a control flap, if you build a mono wing. The problem here was that cutting the common sections, which are generated in the second step by FreeCadWingMkRib could not be cut twice, they were deleted from the file. Therefore each rib is now extruded into a solid and this solid is then cut, which works qite nicely. The new macro name FreeCadWingCutSld reflects the fact, that now solids are used.
 
 
-The program files are in a directory FreeCADwing, there ar two sub directories called data and ex2. The data subdirectory is used to exchange information between the the different parts of the program. It contains a binary file that stores the path of the current work directory and the current project name. ex1 is the work directory for the test case, you add other project sub directories for yor own projects. The program uses a routing from the library wngUtil.py. Such a library file is usually (on a linux system) located in your home directory in the sub directory 
+The program files are in a directory FreeCADwing. The text file wngProject.lis in this directory tells all macros which wing is built: the work directory, the project name, the wing geometry file and the two profile files. It is read by wngProject.py, both files have to be in the same directory as the macros. ex2 is the work directory for the test case, corben the one for the rectangular part of the Corben Super Ace wing, you add other project sub directories for your own projects. The program uses a routing from the library wngUtil.py. Such a library file is usually (on a linux system) located in your home directory in the sub directory 
 
 ~/.local/share/FreeCAD/macro
 
@@ -13,6 +13,8 @@ FreeCADwing was tested using FreeCAD version 1.0.0
 
 A)    Run the Test
 To create the wing for the test case where the project name is MonoWingMk2
+- Activate the lines of the test case in wngProject.lis (remove the # in front of them)
+  and put a # in front of the lines of the other project
 - Start FreeCAD and load FreeCadWingStart.FCMacro, and run it
 - FreeCadWingStart.FCMacro -> generates the two wing sections and lofts the profiles.
   The profile contours for the inner and outer section are read from a standard format
@@ -46,10 +48,9 @@ the sequence to generate a wing and a drawing is:
 - create a new sub directory for your project.
 - place the profile data files and the wing geometry data file there. 
   Give the data file a name of your choice
-- modify the project name and the path to your work directory in the macro 
-  FreeCadWingStart.FCMacro. This information will be stored in the data 
-  subdirectory in the binary file projData.lis and will be used by the 
-  other modules.
+- enter the work directory, the project name and the names of the geometry and
+  profile files in wngProject.lis. A relative path of the work directory starts 
+  at the directory of wngProject.lis. The macros need not be changed.
 - define the wing geometry in the wing geometry file, which, for the test case, 
   is called wDat19928.lis, then run
 - FreeCadWingStart.FCMacro -> generates the two wing sections and lofts the profiles, now run

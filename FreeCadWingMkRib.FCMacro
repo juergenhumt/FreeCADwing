@@ -23,27 +23,23 @@
 
 
 import FreeCAD
+# wngProject.py reads the project name, the work directory and the names of the
+# input files from wngProject.lis. Both files are in the directory of this macro,
+# which is added to the search path for the modules imported below
+import os, sys
+for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
+  if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
+    if mcDir not in sys.path:
+      sys.path.append(mcDir)
+    break
+from wngProject import rdPrjDat
 import DraftTools
 import Draft
 import Part
-import _pickle as pickle
 from utilFCD2 import rdWngDat
 
 
-dataDir = '/home/jhumt/Flight/FreeCad/monoWing/data/'
-
-prjFname  = 'prjData.dat'
-prjFlName = dataDir + prjFname
-
-firstrunDICT = True
-if firstrunDICT:
-  prjF = open(prjFlName,'rb')
-  prjData = pickle.load(prjF)
-  prjF.close()
-
-
-
-# prjData={"prjName": prjName, "wkDir": wkDir, "datFlName": datFlName}
+prjData = rdPrjDat()
 prjName = prjData["prjName"]
 wkDir   = prjData["wkDir"]
 datFlName = wkDir + prjData["datFlName"]
@@ -59,10 +55,12 @@ docName = prjName
 for jB in range(2):   # jB =0 -> inner wing     jB =1 ->outer wing
 
   if (jB==0):
+    # the cutting rectangle was made for a chord of 180, for larger ones it is enlarged
+    scR = max([1.0] + [c/180.0 for jW in range(2) for c in rdWngDat(datFlName, jW)[4:6]])
     pl = FreeCAD.Placement()
     pl.Rotation.Q = (0.0,0.0,0.0,1.0)
-    pl.Base = FreeCAD.Vector(-10.0,-15.0,0.0)
-    rec = Draft.makeRectangle(length=220.0,height=60.0,placement=pl,face=False,support=None)
+    pl.Base = FreeCAD.Vector(-10.0*scR,-15.0*scR,0.0)
+    rec = Draft.makeRectangle(length=220.0*scR,height=60.0*scR,placement=pl,face=False,support=None)
     Draft.autogroup(rec)
     # FreeCAD.getDocument(docName).
     doc.getObject("Rectangle").MakeFace = True
@@ -138,7 +136,7 @@ for jB in range(2):   # jB =0 -> inner wing     jB =1 ->outer wing
 
     Draft.clone(FreeCAD.ActiveDocument.Rectangle)
   
-    FreeCAD.getDocument(docName).getObject(cS1).Placement = App.Placement(App.Vector(-15,-20,zR),App.Rotation(App.Vector(0,0,1),0))
+    FreeCAD.getDocument(docName).getObject(cS1).Placement = App.Placement(App.Vector(-15*scR,-20*scR,zR),App.Rotation(App.Vector(0,0,1),0))
     App.activeDocument().addObject("Part::MultiCommon",cSc)
     jStp=0
     csL = "Loft" + cLa
@@ -177,4 +175,4 @@ for k in range(len(objList)):
 
 oF.close()
 
-
+doc.save()
