@@ -8,12 +8,13 @@ The program files are in a directory FreeCADwing. All files (macros, *.py and wn
 - wngProject.lis, next to the macros, has a single entry, the work directory of the wing you want to build, e.g. wkDir = ex2
 - project.lis, in each work directory, has the settings of this wing: names of the FreeCAD file, the geometry file and the profile files, thickness of the ribs, spars, ailerons and the layout of the drawing. The entries are explained in the file
 - the wing geometry file, e.g. wDat19928.lis, has span, chords and number of ribs of the two wing sections
+- the wing tip file, e.g. tipCorben.lis, is optional. It has cross-sections of a wing tip, which is added to the outer section. The columns are explained in the file
 
 Three examples are included:
 
 - ex1     tapered wing, ribs without cuts
 - ex2     the same wing, ribs cut for the main spar and the aileron
-- corben  rectangular part of the Corben Super Ace wing with two spars and aileron, in mm of the real aircraft, drawn at a scale of 0.12
+- corben  wing of the Corben Super Ace with rounded tip, cut-out above the cockpit, two spars and aileron, in mm of the real aircraft, drawn at a scale of 0.12
 
 FreeCADwing was tested using FreeCAD version 1.0.2. With version 0.20.2 the loft of the outer wing section of ex1 and ex2 fails.
 
@@ -34,11 +35,23 @@ Enter the example in wngProject.lis, start FreeCAD, then load and run the macros
   views around on the page.
 
 Each macro saves the FreeCAD file. After a change of the settings run the first macro that is affected and those behind it again, they replace their old objects:
-- profiles, span or chords        all macros
+- profiles, span, chords, tip,
+  cutout                          all macros
 - number of ribs                  FreeCadWingMkRib, CutSld and PrnSld. The rib numbers of
                                   the aileron in project.lis may have to be changed, too
 - ribThk, spar, aileron           FreeCadWingCutSld and PrnSld
 - template, scale, margins        FreeCadWingPrnSld
+
+When the examples are finished the skin is not visible, because FreeCadWingCutSld.FCMacro hides it to show the ribs. To see the skin and ribs together, make the skin transparent. Either select the lofts in the model tree (Loft, Loft001, ..., for corben also WingCutout and WingTip), make them visible with the space bar, right-click them, choose Appearance and set Transparency to about 70, or paste this into the Python console:
+
+```python
+for obj in App.ActiveDocument.findObjects('Part::Loft'):
+    obj.ViewObject.Visibility = True
+    obj.ViewObject.Transparency = 70
+
+```
+
+These "skins" are actually solid bodies filling the whole wing, not thin shells. That's why the ribs disappear inside them unless they are transparent. The spar and aileron cuts are only made in the ribs, so the skin has no gap at the aileron.
 
 
 B)    Use FreeCADwing for your own projects
@@ -51,6 +64,11 @@ B)    Use FreeCADwing for your own projects
   the data for both inner and outer wing section. The first number of each line counts, the
   rest is a comment. Line 0, the first line, and the dihedral are currently not used. Outer 
   wing data start in line 8, after the first nRib.
+- if the wing has a rounded tip create a file with its cross-sections and enter it as 
+  tipFlName in project.lis. The tip is one solid, it is not cut and not drawn
+- if the trailing edge has a cut-out at the root enter cutout in project.lis: half width and
+  depth in mm, the start of the lowered upper side in % of the chord and the thickness of 
+  the edge in mm. Both profiles have to be the same. The spar positions refer to the chord without the cut-out
 - enter names, spars and ailerons in project.lis
 - enter the directory in wngProject.lis and run the four macros
 

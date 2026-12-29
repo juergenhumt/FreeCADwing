@@ -47,6 +47,7 @@ delSteps(doc, 'rib')
 
 ends  = marked(doc, 'end')      # start and end of the inner, start and end of the outer section
 lofts = marked(doc, 'loft')
+cuts  = [obj for obj in marked(doc, 'cutout') if obj.isDerivedFrom('Part::Loft')]   # wing at the cut-out, may be missing
 
 # the cutting rectangle is larger than the wing by 5% of the largest chord
 bBox = lofts[0].Shape.BoundBox
@@ -66,9 +67,11 @@ for jB in range(2):   # jB =0 -> inner wing     jB =1 ->outer wing
   for j in range(1, nRib + 1):
     kRib += 1
     pln = mark(Draft.clone(rec), 'rib')
-    pln.Placement = FreeCAD.Placement(FreeCAD.Vector(bBox.XMin - dR, bBox.YMin - dR, zInr + j*dZ), FreeCAD.Rotation())
+    z   = zInr + j*dZ
+    pln.Placement = FreeCAD.Placement(FreeCAD.Vector(bBox.XMin - dR, bBox.YMin - dR, z), FreeCAD.Rotation())
+    loft = cuts[0] if cuts and z < cuts[0].Shape.BoundBox.ZMax else lofts[jB]
     rib = mark(doc.addObject('Part::MultiCommon','Common'), 'rib', kRib)
-    rib.Shapes = [pln, lofts[jB]]
+    rib.Shapes = [pln, loft]
 
   # the last rib of the section is one of the end profiles
   kRib += 1

@@ -29,16 +29,22 @@ for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), F
       sys.path.remove(mcDir)
     sys.path.insert(0, mcDir)
     break
+import math
 import Draft
 import importAirfoilDAT
-from utilFCD2 import rdWngDat
+import Part
+from utilFCD2 import rdTipDat, rdWngDat
 from wngProject import rdPrjDat
-from wngUtil import findDoc, mark, prjFile
+from wngUtil import cutPrfl, findDoc, mark, prjFile, setRibNo
 
 # this FreeCadWing module generates the end ribs of the 
-# two wing sections and the surface by lofting the ribs
+# two wing sections and the surface by lofting the ribs.
+# If project.lis has an entry tipFlName the wing tip is added, with an entry
+# cutout the trailing edge is cut out at the root
 #
 
+
+NCUT = 12     # number of intervals between the cross-sections of the cut-out
 
 prjData = rdPrjDat()
 
@@ -61,12 +67,65 @@ def rdPrfl(prflName):
   return Draft.makeBSpline(wire.Points)
 
 
-def endRib(bs, z, chord):
-  # rib at the end of a section
+def crvRib(bs, x, y, z, chord, scY, step):
+  # profile with the leading edge at x, y, z, length chord and height scaled by scY
   rib = Draft.clone(bs)
+  rib.Placement = FreeCAD.Placement(FreeCAD.Vector(x,y,z), FreeCAD.Rotation())
+  rib.Scale = (chord, scY, 1.00)
+  return mark(rib, step)
+
+
+def cutRib(bs, z, chord, c, x0, tEdge, step):
+  # profile of length chord, shortened to c*chord by the cut-out
+  crv  = bs.Shape.Edges[0].Curve
+  pnts = [p*chord for p in cutPrfl(bs.Points, c, x0, tEdge/chord)]
+  # with the knots of the full profile all sections of the loft fit together
+  new = Part.BSplineCurve()
+  new.interpolate(Points=pnts, PeriodicFlag=True, Parameters=crv.getKnots())
+  rib = mark(doc.addObject('Part::Feature', 'CutRib'), step)
+  rib.Shape = Part.Face(Part.Wire(new.toShape()))
   rib.Placement = FreeCAD.Placement(FreeCAD.Vector(0,0,z), FreeCAD.Rotation())
-  rib.Scale = (chord, chord, 1.00)
-  return mark(rib, 'end')
+  return rib
+
+
+def mkCutout(bs, zInr, zOut, scFi, scFo):
+  # wing between the root and the end of the cut-out. The trailing edge is a quarter
+  # of an ellipse. Returns the full profile at the end
+  if prjData['prfl1Name'] != prjData['prfl2Name']:
+    raise ValueError('cutout: prfl1Name and prfl2Name must be the same')
+  wCut, dCut, x0, tEdge = prjData['cutout']
+  if wCut >= zOut - zInr:
+    raise ValueError('cutout: the half width must be smaller than the inner wing section')
+
+  sctn = []
+  for k in range(NCUT):
+    phi   = 0.5*math.pi*k/NCUT
+    z     = wCut*math.sin(phi)
+    chord = scFi + (scFo - scFi)*z/(zOut - zInr)
+    sctn.append(cutRib(bs, zInr + z, chord, 1 - dCut*math.cos(phi)/chord, x0/100, tEdge, 'cutout' if k else 'end'))
+  chord = scFi + (scFo - scFi)*wCut/(zOut - zInr)
+  sctn.append(crvRib(bs, 0, 0, zInr + wCut, chord, chord, 'cutout'))
+  loft = mkLoft(sctn, 'cutout')
+  loft.Label = 'WingCutout'
+
+  # the positions of the spars refer to the full chord at the root
+  full = crvRib(bs, 0, 0, zInr, scFi, scFi, 'cutout')
+  full.Label = 'FullRoot'
+  setRibNo(full, 0)
+  if FreeCAD.GuiUp:
+    for obj in sctn[1:] + [full]:
+      obj.ViewObject.Visibility = False
+  return sctn[-1]
+
+
+def mkLoft(sctn, step):
+  loft = mark(doc.addObject('Part::Loft','Loft'), step)
+  loft.Sections = sctn
+  loft.Solid  = True
+  loft.Ruled  = False
+  loft.Closed = False
+  doc.recompute()
+  return loft
 
 
 bs1 = rdPrfl(prjData['prfl1Name'])
@@ -77,13 +136,23 @@ for jB in range(2):
   wDat = rdWngDat(prjData['wkDir'] + prjData['datFlName'], jB)
   zInr, zOut, scFi, scFo = wDat[2:6]
 
-  sctn = [endRib(bs1 if jB == 0 else bs2, zInr, scFi), endRib(bs2, zOut, scFo)]
-  loft = mark(doc.addObject('Part::Loft','Loft'), 'loft')
-  loft.Sections = sctn
-  loft.Solid  = True
-  loft.Ruled  = False
-  loft.Closed = False
-  doc.recompute()
+  if jB == 0 and 'cutout' in prjData:
+    inr = mkCutout(bs1, zInr, zOut, scFi, scFo)
+  else:
+    inr = crvRib(bs1 if jB == 0 else bs2, 0, 0, zInr, scFi, scFi, 'end')
+  sctn = [inr, crvRib(bs2, 0, 0, zOut, scFo, scFo, 'end')]
+  mkLoft(sctn, 'loft')
+
+# the wing tip begins at the last rib of the outer section
+if 'tipFlName' in prjData:
+  tip = sctn[1:]
+  for z, xLE, xTE, thk, lift in rdTipDat(prjData['wkDir'] + prjData['tipFlName']):
+    tip.append(crvRib(bs2, xLE, lift, zOut + z, xTE - xLE, scFo*thk/100, 'tip'))
+  loft = mkLoft(tip, 'tip')
+  loft.Label = 'WingTip'
+  if FreeCAD.GuiUp:
+    for obj in tip[1:]:
+      obj.ViewObject.Visibility = False
 
 if FreeCAD.GuiUp:
   FreeCADGui.activeDocument().activeView().viewDefaultOrientation()

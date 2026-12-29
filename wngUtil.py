@@ -28,10 +28,13 @@ import FreeCAD as App
 # Each macro marks its objects with the property WngStep, so that the following
 # macros find them, and a macro that is run again can replace its old objects:
 #   loft, end     lofts and end profiles of the sections   FreeCadWingStart
+#   cutout        wing at the cut-out of the trailing edge,
+#                 its cross-sections and the full root rib FreeCadWingStart
+#   tip           wing tip and its cross-sections          FreeCadWingStart
 #   rib           ribs, flat                               FreeCadWingMkRib
 #   cut           ribs, solid and cut                      FreeCadWingCutSld
 #   prn           drawing                                  FreeCadWingPrnSld
-STEPS = ('loft', 'end', 'rib', 'cut', 'prn')
+STEPS = ('loft', 'end', 'cutout', 'tip', 'rib', 'cut', 'prn')
 
 
 def mark(obj, step, ribNo=None):
@@ -91,6 +94,35 @@ def openDoc(prjData, step, macro):
   if not marked(doc, step):
     raise RuntimeError(f'nothing to work on in {prjFile(prjData)}, run {macro} first')
   return doc
+
+
+def cutPrfl(pnts, c, x0, tEdge):
+  """
+  shortens a profile of length 1 to the length c < 1. pnts are the points of its
+  contour from the trailing edge along the upper side to the leading edge and back
+  along the lower side. In front of x0 nothing is changed. Behind it the lower
+  side is kept and the upper side is lowered, so that the profile has about the
+  thickness tEdge at c, or its own one if that is smaller. The edge is rounded.
+  The points move smoothly, so that the knots of the spline through pnts can be kept
+  """
+  if 2*(1 - c) >= 0.95*(1 - x0):
+    raise ValueError(f'cutout: too deep, at most {47.5*(1 - x0):.1f} % of the chord if the upper side is lowered from {100*x0:g} % on')
+  x, y = np.array([p.x for p in pnts]), np.array([p.y for p in pnts])
+  jLE = int(np.argmin(x))
+  yUp = lambda xx: np.interp(xx, x[jLE::-1], y[jLE::-1])
+  # the contour is closed, the first point is also the end of the lower side
+  yLo = lambda xx: np.interp(xx, np.append(x[jLE:], x[0]), np.append(y[jLE:], y[0]))
+
+  xNew = x - (1 - c)*(np.clip(x - x0, 0, None)/(1 - x0))**2
+  thk  = yUp(c) - yLo(c)
+  tEnd = thk*tEdge/(thk**4 + tEdge**4)**0.25       # smooth transition to the smaller one
+  yU   = yUp(xNew) - (thk - tEnd)*(np.clip(xNew - x0, 0, None)/(c - x0))**1.2
+  yL   = yLo(xNew)
+  # rounding: half an ellipse of the length tEnd/2
+  u    = np.clip((xNew - c)/(0.5*tEnd) + 1, 0, 1) if tEnd > 0 else np.where(xNew < c, 0, 1)
+  half = 0.5*(yU - yL)*np.sqrt(1 - u**2)
+  yNew = 0.5*(yU + yL) + np.where(np.arange(len(x)) <= jLE, half, -half)
+  return [App.Vector(float(xx), float(yy), 0) for xx, yy in zip(xNew, yNew)]
 
 
 def clltRib(doc, cList, plankThk):

@@ -46,7 +46,9 @@ delSteps(doc, 'cut')
 
 ribs = ribList(doc, 'end', 'rib')
 nTip = len(ribs) - 1
-scDat, xRoot, xTip = clltRib(doc, ribs, prjData['plankThk'])
+# with a cut-out the spars and scale factors refer to the full profile at the root
+full = ribList(doc, 'cutout')
+scDat, xRoot, xTip = clltRib(doc, full + ribs[1:] if full else ribs, prjData['plankThk'])
 
 chord = [sc[2] for sc in scDat]
 zRib  = [rib.Shape.BoundBox.Center.z for rib in ribs]
@@ -91,14 +93,14 @@ for k, rib in enumerate(ribs):
   if plns:
     sld = SplitAPI.slice(sld, plns, 'Split')
   if len(sld.Solids) != len(plns) + 1:
-    raise RuntimeError(f'rib {k}: {len(sld.Solids)} instead of {len(plns) + 1} pieces, check spar and aileron in project.lis')
+    raise RuntimeError(f'rib {k}: {len(sld.Solids)} instead of {len(plns) + 1} pieces, check spar, aileron and cutout in project.lis')
   obj = mark(doc.addObject('Part::Feature','RibSld'), 'cut', k)
   obj.Label = f'Rib {k}'
   obj.Shape = sld
   FreeCAD.Console.PrintMessage(f'rib {k:3d}  z {zRib[k]:8.2f}  chord {chord[k]:8.2f}  {len(plns)} cuts\n')
 
 if FreeCAD.GuiUp:
-  for obj in marked(doc, 'loft', 'end', 'rib'):
+  for obj in marked(doc, 'loft', 'end', 'cutout', 'rib'):
     obj.ViewObject.Visibility = False
 
 doc.recompute()

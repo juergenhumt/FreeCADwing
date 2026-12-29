@@ -1,10 +1,17 @@
-# Rectangular part of the Corben Super Ace wing, in mm of the real aircraft
+# Corben Super Ace wing with rounded tip and cut-out above the cockpit, in mm of the real aircraft
 # name = value, everything behind # is a comment. Lengths are in mm
 
 prjName   = CorbenWing                  # name of the FreeCAD file, without .FCStd
 datFlName = wDatCorben.lis              # wing geometry
 prfl1Name = clarky_closed.dat           # profile at the root
 prfl2Name = clarky_closed.dat           # profile at the end of the inner section and at the tip
+tipFlName = tipCorben.lis               # cross-sections of the rounded wing tip, optional
+
+# Cut-out of the trailing edge at the root, optional: half width, depth at the root, start, thickness
+# Outline: quarter of an ellipse, from the top view of the plan. Behind start (% of the
+# chord) the upper side is lowered, so that the rounded edge has this thickness (1/4 in sheet
+# of the model), see ROOT RIB on the plan
+cutout    = 313, 191, 58, 26.5
 
 ribThk    = 13.25                       # thickness of the ribs
 plankThk  = 13.25                       # nose planking, only for the scale factors in sclRib.lis

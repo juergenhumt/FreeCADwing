@@ -70,6 +70,29 @@ def rdWngDat(flName, jB):
   return wDat
 
 
+def rdTipDat(flName):
+# cross-sections of the wing tip: z, xLE, xTE, thickness in %, lift
+# z is the distance to the end of the outer section and has to increase
+  tDat = []
+  with open(flName,'r') as inF:
+    for k, inpLine in enumerate(inF, 1):
+      tk = splitStr(inpLine.split('#')[0])
+      if not tk:
+        continue
+      if len(tk) != 5:
+        raise ValueError(f'{flName}, line {k}: 5 values needed: z, xLE, xTE, thk, lift')
+      try:
+        z, xLE, xTE, thk, lift = [float(t) for t in tk]
+      except ValueError as err:
+        raise ValueError(f'{flName}, line {k}: {err}') from None
+      if z <= (tDat[-1][0] if tDat else 0) or xTE <= xLE or thk <= 0:
+        raise ValueError(f'{flName}, line {k}: z must increase, xTE be larger than xLE and thk larger than 0')
+      tDat.append([z, xLE, xTE, thk, lift])
+  if not tDat:
+    raise ValueError(f'{flName}: no cross-sections')
+  return tDat
+
+
 def rdObjDat2(flName):
   print('reading ' + flName)
 # jB =0 -> inner      jB =1 ->outer

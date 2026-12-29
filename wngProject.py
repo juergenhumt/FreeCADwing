@@ -29,6 +29,7 @@ PRJ_FILE = 'wngProject.lis'
 SET_FILE = 'project.lis'
 TXT_KEYS = ('prjName', 'datFlName', 'prfl1Name', 'prfl2Name', 'template')
 NUM_KEYS = ('ribThk', 'plankThk', 'prnScale', 'prnMargin', 'prnGap', 'prnNum')
+OPT_KEYS = ('tipFlName', 'cutout') # may be missing
 LST_KEYS = ('spar', 'aileron')     # any number of lines, also none
 
 
@@ -68,6 +69,16 @@ def rdAileron(val):
   return [jA, jB, float(tk[2]), float(tk[3])]
 
 
+def rdCutout(val):
+  """ half width, depth at the root (both mm), start of the lowered upper side (% of the chord), thickness of the edge (mm) """
+  tk = [float(s) for s in val.split(',')]
+  if len(tk) != 4:
+    raise ValueError('4 values needed: half width, depth, start of the lowered upper side, thickness of the edge')
+  if tk[0] <= 0 or tk[1] <= 0 or not 0 < tk[2] < 100 or tk[3] < 0:
+    raise ValueError('half width and depth must be larger than 0, the start between 0 and 100 %, the thickness not negative')
+  return tk
+
+
 def rdPrjDat(flName=None):
   """
   returns a dictionary with all settings of the project. wkDir is returned as
@@ -85,7 +96,7 @@ def rdPrjDat(flName=None):
 
   setName = wkDir + SET_FILE
   prjData = {'wkDir': wkDir, 'spar': [], 'aileron': []}
-  for k, key, val in rdKeyVal(setName, TXT_KEYS + NUM_KEYS + LST_KEYS):
+  for k, key, val in rdKeyVal(setName, TXT_KEYS + OPT_KEYS + NUM_KEYS + LST_KEYS):
     if key in prjData and key not in LST_KEYS:
       raise ValueError(f'{setName}, line {k}: {key} is given twice')
     try:
@@ -93,6 +104,8 @@ def rdPrjDat(flName=None):
         prjData[key].append(rdSpar(val))
       elif key == 'aileron':
         prjData[key].append(rdAileron(val))
+      elif key == 'cutout':
+        prjData[key] = rdCutout(val)
       elif key in NUM_KEYS:
         prjData[key] = float(val)
       else:
@@ -106,7 +119,7 @@ def rdPrjDat(flName=None):
   for key in ('ribThk', 'prnScale'):
     if prjData[key] <= 0:
       raise ValueError(f'{setName}: {key} must be larger than 0')
-  for key in ('datFlName', 'prfl1Name', 'prfl2Name'):
-    if not os.path.isfile(wkDir + prjData[key]):
+  for key in ('datFlName', 'prfl1Name', 'prfl2Name', 'tipFlName'):
+    if key in prjData and not os.path.isfile(wkDir + prjData[key]):
       raise FileNotFoundError(f'{setName}: {key} = {prjData[key]} not found in {wkDir}')
   return prjData
