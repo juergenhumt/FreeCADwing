@@ -21,43 +21,92 @@
 
 import os
 
-# reads the text file that says which wing is built: wngProject.lis,
-# located in the same directory as this file and the macros
+# reads the text files that describe the wing:
+#   wngProject.lis        next to the macros, says which work directory is used
+#   <wkDir>/project.lis   all settings of the wing in this work directory
 
 PRJ_FILE = 'wngProject.lis'
-KEYS = ('wkDir', 'prjName', 'datFlName', 'prfl1Name', 'prfl2Name')
+SET_FILE = 'project.lis'
+TXT_KEYS = ('prjName', 'datFlName', 'prfl1Name', 'prfl2Name', 'template')
+NUM_KEYS = ('ribThk', 'plankThk', 'prnScale', 'prnMargin', 'prnGap', 'prnNum')
+LST_KEYS = ('spar', 'aileron')     # any number of lines, also none
 
 
-def rdPrjDat(flName=None):
-  """
-  returns a dictionary with the entries of the project file. wkDir is returned
-  as absolute path with a slash at the end, the other entries are names in it
-  """
-  mcDir = os.path.dirname(os.path.abspath(__file__))
-  if flName is None:
-    flName = os.path.join(mcDir, PRJ_FILE)
-
-  prjData = {}
+def rdKeyVal(flName, keys):
+  """ yields line number, name and value of the lines  name = value """
   with open(flName, 'r') as inF:
     for k, inpLine in enumerate(inF, 1):
       inpLine = inpLine.split('#')[0].strip()    # the rest of the line is a comment
       if not inpLine:
         continue
       key, sep, val = [s.strip() for s in inpLine.partition('=')]
-      if key not in KEYS or not val:
-        raise ValueError(f'{flName}, line {k}: expected one of {", ".join(KEYS)} = value')
-      if key in prjData:
-        raise ValueError(f'{flName}, line {k}: {key} is given twice')
-      prjData[key] = val
+      if key not in keys or not val:
+        raise ValueError(f'{flName}, line {k}: expected one of {", ".join(keys)} = value')
+      yield k, key, val
 
-  missing = [key for key in KEYS if key not in prjData]
-  if missing:
-    raise ValueError(f'{flName}: no entry for {", ".join(missing)}')
 
+def rdSpar(val):
+  """
+  xRoot, xTip, widthRoot, widthTip. x is the middle of the spar in % of the
+  chord, or auto+d: d mm behind the position calculated by wngUtil.clltRib
+  """
+  tk = [s.strip() for s in val.split(',')]
+  if len(tk) != 4:
+    raise ValueError('4 values needed: xRoot, xTip, widthRoot, widthTip')
+  pos = [('auto', float(s[4:] or 0)) if s.startswith('auto') else ('%', float(s)) for s in tk[:2]]
+  return pos + [float(s) for s in tk[2:]]
+
+
+def rdAileron(val):
+  """ first rib, last rib, depth at the first rib, depth at the last rib (% of the chord) """
+  tk = [s.strip() for s in val.split(',')]
+  if len(tk) != 4:
+    raise ValueError('4 values needed: first rib, last rib, depth at first rib, depth at last rib')
+  jA, jB = int(tk[0]), int(tk[1])
+  if not 0 <= jA < jB:
+    raise ValueError('the last rib must be behind the first one')
+  return [jA, jB, float(tk[2]), float(tk[3])]
+
+
+def rdPrjDat(flName=None):
+  """
+  returns a dictionary with all settings of the project. wkDir is returned as
+  absolute path with a slash at the end, the file names are names in it
+  """
+  if flName is None:
+    flName = os.path.join(os.path.dirname(os.path.abspath(__file__)), PRJ_FILE)
+
+  wkDir = [val for k, key, val in rdKeyVal(flName, ('wkDir',))]
+  if len(wkDir) != 1:
+    raise ValueError(f'{flName}: exactly one line  wkDir = ...  needed, found {len(wkDir)}')
   # a relative path starts at the directory of the project file
-  wkDir = os.path.join(os.path.dirname(os.path.abspath(flName)), os.path.expanduser(prjData['wkDir']))
-  prjData['wkDir'] = os.path.join(os.path.normpath(wkDir), '')
+  wkDir = os.path.join(os.path.dirname(os.path.abspath(flName)), os.path.expanduser(wkDir[0]))
+  wkDir = os.path.join(os.path.normpath(wkDir), '')
+
+  setName = wkDir + SET_FILE
+  prjData = {'wkDir': wkDir, 'spar': [], 'aileron': []}
+  for k, key, val in rdKeyVal(setName, TXT_KEYS + NUM_KEYS + LST_KEYS):
+    if key in prjData and key not in LST_KEYS:
+      raise ValueError(f'{setName}, line {k}: {key} is given twice')
+    try:
+      if key == 'spar':
+        prjData[key].append(rdSpar(val))
+      elif key == 'aileron':
+        prjData[key].append(rdAileron(val))
+      elif key in NUM_KEYS:
+        prjData[key] = float(val)
+      else:
+        prjData[key] = val
+    except ValueError as err:
+      raise ValueError(f'{setName}, line {k}, {key}: {err}') from None
+
+  missing = [key for key in TXT_KEYS + NUM_KEYS if key not in prjData]
+  if missing:
+    raise ValueError(f'{setName}: no entry for {", ".join(missing)}')
+  for key in ('ribThk', 'prnScale'):
+    if prjData[key] <= 0:
+      raise ValueError(f'{setName}: {key} must be larger than 0')
   for key in ('datFlName', 'prfl1Name', 'prfl2Name'):
-    if not os.path.isfile(prjData['wkDir'] + prjData[key]):
-      raise FileNotFoundError(f'{flName}: {key} = {prjData[key]} not found in {prjData["wkDir"]}')
+    if not os.path.isfile(wkDir + prjData[key]):
+      raise FileNotFoundError(f'{setName}: {key} = {prjData[key]} not found in {wkDir}')
   return prjData

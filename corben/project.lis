@@ -1,0 +1,28 @@
+# Rectangular part of the Corben Super Ace wing, in mm of the real aircraft
+# name = value, everything behind # is a comment. Lengths are in mm
+
+prjName   = CorbenWing                  # name of the FreeCAD file, without .FCStd
+datFlName = wDatCorben.lis              # wing geometry
+prfl1Name = clarky_closed.dat           # profile at the root
+prfl2Name = clarky_closed.dat           # profile at the end of the inner section and at the tip
+
+ribThk    = 13.25                       # thickness of the ribs
+plankThk  = 13.25                       # nose planking, only for the scale factors in sclRib.lis
+
+# Cuts. The ribs are numbered from 0 at the root to the tip, the rib between the
+# two sections is counted once. Without these lines the ribs are not cut
+# spar    = x root, x tip, width root, width tip     one line for each spar
+#           x: middle of the spar in % of the chord, or auto+d: d mm behind the
+#           position that is calculated from the thickest point of the profile
+# aileron = first rib, last rib, depth at first rib, depth at last rib
+#           depth in % of the chord
+spar      = 16.9, 16.9, 26.5, 26.5     # front spar
+spar      = 71.5, 71.5, 26.5, 26.5     # rear spar
+aileron   = 7, 11, 26.7, 26.7
+
+# Drawing
+template  = A3_Landscape_blank.svg      # TechDraw template, or a file in this directory
+prnScale  = 0.12                        # scale of the ribs on the page
+prnMargin = 10                          # distance to the edge of the page
+prnGap    = 5                           # distance between the ribs
+prnNum    = 4                           # height of the rib numbers, 0 = no numbers

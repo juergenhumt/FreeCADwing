@@ -20,136 +20,102 @@
 #
 
 import FreeCAD
-# wngProject.py reads the project name, the work directory and the names of the
-# input files from wngProject.lis. Both files are in the directory of this macro,
-# which is added to the search path for the modules imported below
 import os, sys
+# The modules and wngProject.lis are in the directory of this macro. It is put in
+# front of the search path, so that no older copies in other directories are used
 for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
   if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
-    if mcDir not in sys.path:
-      sys.path.append(mcDir)
+    if mcDir in sys.path:
+      sys.path.remove(mcDir)
+    sys.path.insert(0, mcDir)
     break
-from wngProject import rdPrjDat
-import Part
 import TechDraw
-# this macro places all ribs on an svg page.
+from wngProject import rdPrjDat
+from wngUtil import delSteps, mark, openDoc, ribList
 
-apcP = App.Console.PrintMessage
-doc = App.ActiveDocument
-apcP = App.Console.PrintMessage
-
-
-prjData = rdPrjDat()
-prjName = prjData["prjName"]
-wkDir   = prjData["wkDir"]
-datFlName = wkDir + prjData["datFlName"]
-
-
-oF = open('out.lis','w')
-
-doc = App.ActiveDocument
-if not doc:
-  docName2 = wkDir + prjName + ".FCStd"    
-  App.openDocument(docName2)
-  doc = App.ActiveDocument
-
-
-newDrwPg = 1
-if newDrwPg > 0:
-	# App.activeDocument().addObject('TechDraw::DrawPage', 'Page')
-	doc.addObject('TechDraw::DrawPage', 'Page')	
-	doc.addObject('TechDraw::DrawSVGTemplate', 'Template')
-	doc.Template.Template = "/usr/share/freecad/Mod/TechDraw/Templates/A3_Landscape_blank.svg"
-	doc.Page.Template = App.activeDocument().Template
-	doc.recompute()
-
-
-# Below, a list of all objects which are to be printed in this model is generated.
-# the objects to be printed are the cutXXX object, where XXX is the number behind
-# the word cut. The cuts have been created using FreeCadWingCut macro.
-# To generate a drawing of the ribs open the  *.FCStd file in FreeCAD and select 
-# the ribs from root to tip one after another to find their designation. Write 
-# the numbers to the list nObjLst, then run FreeCadWingPrnRib, which places all ribs 
-# on an svg page.
+# this macro places all ribs on a drawing page, from root to tip in columns. If
+# they do not fit on one page more pages are added. If it is run again the old
+# pages are replaced.
 # Unfortunately I did not find a way to assign the colour red rgb=FF0000 to the rib 
 # contours so assigning the color red to be done manually if you want to generate 
 # an input File for a laser cutter
 
 
-strA = 'Cut0'
-# the list below is created manually, you have to high light the ribs and enter the value in the list
-# note, that the sequence is also not the one in the model tree 
-#             0     1     2     3     4     5     6     7     8     9    10    11    12    13    14    15    
-#        note that cut 39 and 41 are the two ribs located where the two sections meet, thus only 39 is printed
-nObjLst = [ '37', '01', '03', '05', '07', '09', '11', '39', '14', '17', '20', '23', '26', '29', '32', '35', '44'] 
-k=1
-fcObjNm = []
-for j in range(len(nObjLst)):
-  fcObjNm.append(strA + nObjLst[j])
-  outStr= f'§{j:03d}   {fcObjNm[j]:s}\n'
-  apcP(outStr)
-  k+=2
-  if k > 9:
-    strA='Cut0'
+prjData = rdPrjDat()
+doc = openDoc(prjData, 'cut', 'FreeCadWingCutSld')
+delSteps(doc, 'prn')
 
-page = doc.getObject('Page')
-
-vW  = "View"
-
-m=0
-dY   = 31
-dYsm =  0
-xA   = 100  
-dXa  = 3.5
-
-tL = 2	
-kY = 0
+scale  = prjData['prnScale']
+margin = prjData['prnMargin']
+gap    = prjData['prnGap']
 
 
+def findTemplate(name):
+  # in the work directory or in the directories of TechDraw
+  if os.path.isfile(prjData['wkDir'] + name):
+    return prjData['wkDir'] + name
+  for root in (FreeCAD.getResourceDir(), FreeCAD.getHomePath()):
+    for path, dirs, files in os.walk(os.path.join(root, 'Mod', 'TechDraw', 'Templates')):
+      if name in files:
+        return os.path.join(path, name)
+  raise FileNotFoundError(f'TechDraw template {name} not found')
 
-for k in range(len(nObjLst)):
-  numStr = str(k)
-  vNm = vW + numStr
-  view = doc.addObject("TechDraw::DrawViewPart", vNm)
-  page.addView(view)
-  fcObj = doc.getObject(fcObjNm[k])
-  view.Source = fcObj
-  vObj= doc.getObject(vNm)
-  vObj.Direction = (0, 0, 1)
-  vObj.X = xA
-  yA = 255 - dYsm
-  vObj.Y = yA
-  vObj.recompute()
-  doc.commitTransaction()
-  antStr = 'a' + numStr
-  # antStr = 'Annotation018'
-  antObj=doc.addObject('TechDraw::DrawViewAnnotation', antStr)
-  doc.Page.addView(antObj)
+
+def newPage():
+  page = mark(doc.addObject('TechDraw::DrawPage','Page'), 'prn')
+  tmpl = mark(doc.addObject('TechDraw::DrawSVGTemplate','Template'), 'prn')
+  tmpl.Template = template
+  page.Template = tmpl
   doc.recompute()
-  antObj.Text = ["", ]
-  antObj.Label = numStr
-  antObj.X = xA -15
-  antObj.Y = yA + 5
+  return page, tmpl.Width.Value, tmpl.Height.Value
 
 
-  m=m+1
-  xA = xA + dXa
-  dYsm = dYsm + dY - kY
+def ribSize(rib):
+  # width and height on the page, from points of the contour
+  pnts = [p for edge in rib.Shape.Edges for p in edge.discretize(100)]
+  x, y = [p.x for p in pnts], [p.y for p in pnts]
+  return scale*(max(x) - min(x)), scale*(max(y) - min(y))
 
-  if (1 == k):
-    dY = 26
-	
-  if (8==k):
-    xA = 280
-    dXa  = 0 
-    dYsm = -3
-    dY = 25
 
-  if k < 9:
-    kY += 1
-  else:
-    kY = 0
-	
-	
-  if (10==k):
-    dY = 15
+template = findTemplate(prjData['template'])
+page, wPage, hPage = newPage()
+pages = [page]
+
+xCol, yTop, wCol = margin, hPage - margin, 0     # left edge, upper edge, width of the column
+for rib in ribList(doc, 'cut'):
+  w, h = ribSize(rib)
+  if w > wPage - 2*margin or h > hPage - 2*margin:
+    raise ValueError(f'rib {rib.RibNo} ({w:.0f} x {h:.0f} mm) is larger than the page, change prnScale in project.lis')
+  if yTop - h < margin:                          # next column
+    xCol, yTop, wCol = xCol + wCol + gap, hPage - margin, 0
+  if xCol + w > wPage - margin:                  # next page
+    page = newPage()[0]
+    pages.append(page)
+    xCol, yTop, wCol = margin, hPage - margin, 0
+
+  view = mark(doc.addObject('TechDraw::DrawViewPart','View'), 'prn', rib.RibNo)
+  page.addView(view)
+  view.Source    = [rib]
+  view.Direction = (0, 0, 1)
+  view.ScaleType = 'Custom'
+  view.Scale     = scale
+  view.X = xCol + w/2
+  view.Y = yTop - h/2
+  view.Label = f'View {rib.RibNo}'
+
+  if prjData['prnNum'] > 0:
+    ant = mark(doc.addObject('TechDraw::DrawViewAnnotation','Number'), 'prn')
+    page.addView(ant)
+    ant.Text = [str(rib.RibNo)]
+    ant.TextSize = prjData['prnNum']
+    ant.X = xCol + w/2
+    ant.Y = yTop - h/2
+
+  yTop -= h + gap
+  wCol  = max(wCol, w)
+
+doc.recompute()
+FreeCAD.Console.PrintMessage(f'{len(pages)} page(s), scale {scale:g}\n')
+doc.save()
+if FreeCAD.GuiUp:
+  pages[0].ViewObject.doubleClicked()     # shows the page

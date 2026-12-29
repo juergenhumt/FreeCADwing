@@ -19,62 +19,100 @@
 #     version v2.0.0
 # 
 
-from math import atan, degrees
 import os
 import numpy as np
 import scipy.optimize as sp
 import FreeCAD as App
 
 
+# Each macro marks its objects with the property WngStep, so that the following
+# macros find them, and a macro that is run again can replace its old objects:
+#   loft, end     lofts and end profiles of the sections   FreeCadWingStart
+#   rib           ribs, flat                               FreeCadWingMkRib
+#   cut           ribs, solid and cut                      FreeCadWingCutSld
+#   prn           drawing                                  FreeCadWingPrnSld
+STEPS = ('loft', 'end', 'rib', 'cut', 'prn')
 
-def clltRib(App, kEnd, dxMax=0, dtSpr=0):
-  # dxMax  moves the end point of the spar towards the profile trailing edge
-  # dtSpr  spar taper, the spar width at the tip is smaller than the root by dtSpr
-  doc = App.ActiveDocument
 
-  # the list is written to the directory of the FreeCAD file
-  oF = open(os.path.join(os.path.dirname(App.ActiveDocument.FileName), 'sclRib.lis'),'w')
+def mark(obj, step, ribNo=None):
+  if 'WngStep' not in obj.PropertiesList:
+    obj.addProperty('App::PropertyString', 'WngStep', 'FreeCADwing', 'made by this step of FreeCADwing')
+  obj.WngStep = step
+  if ribNo is not None:
+    setRibNo(obj, ribNo)
+  return obj
+
+
+def setRibNo(obj, ribNo):
+  if 'RibNo' not in obj.PropertiesList:
+    obj.addProperty('App::PropertyInteger', 'RibNo', 'FreeCADwing', 'number of the rib, 0 = root')
+  obj.RibNo = ribNo
+
+
+def marked(doc, *steps):
+  return [obj for obj in doc.Objects if getattr(obj, 'WngStep', '') in steps]
+
+
+def ribList(doc, *steps):
+  # the ribs from root to tip
+  return sorted([obj for obj in marked(doc, *steps) if 'RibNo' in obj.PropertiesList], key=lambda obj: obj.RibNo)
+
+
+def delSteps(doc, first):
+  # removes the objects of the step first and of all steps behind it
+  steps = STEPS[STEPS.index(first):]
+  for name in [obj.Name for obj in reversed(marked(doc, *steps))]:
+    if doc.getObject(name):      # a page takes its views along
+      doc.removeObject(name)
+
+
+def prjFile(prjData):
+  return prjData['wkDir'] + prjData['prjName'] + '.FCStd'
+
+
+def findDoc(prjData):
+  for doc in App.listDocuments().values():
+    if doc.FileName and os.path.realpath(doc.FileName) == os.path.realpath(prjFile(prjData)):
+      return doc
+  return None
+
+
+def openDoc(prjData, step, macro):
+  """
+  the document of the project, which is opened if necessary. It must contain
+  objects of the given step, which are made by macro
+  """
+  doc = findDoc(prjData)
+  if doc is None:
+    if not os.path.isfile(prjFile(prjData)):
+      raise FileNotFoundError(f'{prjFile(prjData)} not found, run {macro} first')
+    doc = App.openDocument(prjFile(prjData))
+  App.setActiveDocument(doc.Name)
+  if not marked(doc, step):
+    raise RuntimeError(f'nothing to work on in {prjFile(prjData)}, run {macro} first')
+  return doc
+
+
+def clltRib(doc, cList, plankThk):
+  """
+  finds chord and position of the largest thickness for the ribs in cList and
+  writes them to sclRib.lis in the directory of the FreeCAD file
+  """
+  oF = open(os.path.join(os.path.dirname(doc.FileName), 'sclRib.lis'),'w')
   apcP = App.Console.PrintMessage
-  objList = doc.Objects
-  cList = []
-
-  
-  k=0;
-  for obj in objList:
-    if (obj.FullName.find('Common') > 0):
-      cList.append(obj)
-      outS = str(k) + '  ' + obj.FullName + '\n'
-      oF.write(outS)
-      k+=1
-
-  k2D=0
-  for obj in objList:
-    if (obj.FullName.find('Clone2D') > 0) and (k2D < kEnd):
-      cList.append(obj)
-      outS = str(k2D) + '  ' + obj.FullName + '\n'
-      oF.write(outS)
-      k2D+=1
-
 
   scData = []
-  
-  sX = 'Common'
-  s2 = 'Common0'
   
   hdrStr = "objNm                 parStgPnt      ribLen      xMx        fMx\n"
   oF.write(hdrStr)
   
-  # the nose part of the profile is an amount of t [mm] 
-  # smaller than the outer rib contour for the nose planking
-  tLess = 0.5
-  
   # the nose planking is on the upper and lower side
-  # so 2*tLess have to be subtracted from the hight
+  # so 2*plankThk have to be subtracted from the hight
   zMin = 1.0e3; zMax=-1;
   jzMin = -1; jzMax = -1;
 
 
-  tLs2 = 2*tLess
+  tLs2 = 2*plankThk
   lEnd = len(cList)  # -1
   for j in range(lEnd):
     c5 = cList[j]
@@ -154,24 +192,18 @@ def clltRib(App, kEnd, dxMax=0, dtSpr=0):
     oF.write(outS2)
   
   # xMin is the root rib, since it is the rib at zMin.
-  # dxMax > 0 shifts the end point of the wing main
-  # spar towards the trailing edge of the profile
+  # These are the spar positions called auto in project.lis
   xMin = scData[jzMin][3]*scData[jzMin][2]
-  xMax = (1.0 - scData[jzMax][3])*scData[jzMax][2] + dxMax
-
-  # xMin is larger, since it is the root rib
-  alf1=90.0 - degrees(atan((xMin-xMax)/(zMax-zMin)))
-  alf2=90.0 - degrees(atan((xMin-(xMax+dtSpr))/(zMax-zMin)))
+  xMax = (1.0 - scData[jzMax][3])*scData[jzMax][2]
 
   outS= f'  jzMax={jzMax:4d}  vmax={scData[jzMax][3]:9.5f}  xmax={scData[jzMax][2]:5.2f}    jzMin={jzMin:4d}    vmin ={scData[jzMin][3]:9.5f} xmin={scData[jzMin][2]:5.2f}\n'
   apcP(outS)
   oF.write(outS)
-  outS= f'  xMax={xMax:8.2f}   xMin={xMin:8.2f}    zMax={zMax:8.2f}   zMin={zMin:8.2f}    alf1={alf1:8.2f}°    alf1={alf2:8.2f}°\n'
+  outS= f'  xMax={xMax:8.2f}   xMin={xMin:8.2f}    zMax={zMax:8.2f}   zMin={zMin:8.2f}\n'
   apcP(outS)
   oF.write(outS)
   oF.close()
-  rDat = {'xMin':xMin, 'alf1':alf1, 'alf2':alf2, 'jzMin':jzMin, 'cMin':cMin, 'xMax':xMax, 'jzMax':jzMax, 'cMax':cMax}
-  return scData, cList, rDat
+  return scData, xMin, xMax
 
 
 def tFncX(pX, prm1=0, prm2=0, prm3=0):

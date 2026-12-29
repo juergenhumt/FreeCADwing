@@ -1,0 +1,27 @@
+# Test case of version 2: tapered wing, ribs cut for the main spar and the aileron
+# name = value, everything behind # is a comment. Lengths are in mm
+
+prjName   = MonoWingMk2                 # name of the FreeCAD file, without .FCStd
+datFlName = wDat19928.lis               # wing geometry
+prfl1Name = profile_SD7062-il.dat       # profile at the root
+prfl2Name = profile_SD7032-099-88.dat   # profile at the end of the inner section and at the tip
+
+ribThk    = 0.5                         # thickness of the ribs
+plankThk  = 0.5                         # nose planking, only for the scale factors in sclRib.lis
+
+# Cuts. The ribs are numbered from 0 at the root to the tip, the rib between the
+# two sections is counted once. Without these lines the ribs are not cut
+# spar    = x root, x tip, width root, width tip     one line for each spar
+#           x: middle of the spar in % of the chord, or auto+d: d mm behind the
+#           position that is calculated from the thickest point of the profile
+# aileron = first rib, last rib, depth at first rib, depth at last rib
+#           depth in % of the chord
+spar      = auto+0.75, auto+7.5, 13.5, 10
+aileron   = 8, 16, 28.0, 24.1
+
+# Drawing
+template  = A3_Landscape_blank.svg      # TechDraw template, or a file in this directory
+prnScale  = 1                           # scale of the ribs on the page
+prnMargin = 10                          # distance to the edge of the page
+prnGap    = 3                           # distance between the ribs
+prnNum    = 0                           # height of the rib numbers, 0 = no numbers

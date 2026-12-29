@@ -19,205 +19,87 @@
 #     version v2.0.0
 #
 
-
 import FreeCAD
-# wngProject.py reads the project name, the work directory and the names of the
-# input files from wngProject.lis. Both files are in the directory of this macro,
-# which is added to the search path for the modules imported below
 import os, sys
+# The modules and wngProject.lis are in the directory of this macro. It is put in
+# front of the search path, so that no older copies in other directories are used
 for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
   if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
-    if mcDir not in sys.path:
-      sys.path.append(mcDir)
+    if mcDir in sys.path:
+      sys.path.remove(mcDir)
+    sys.path.insert(0, mcDir)
     break
-from wngProject import rdPrjDat
-import Draft
 import Part
-from BOPTools import BOPFeatures
-from math import tan, atan, degrees, radians, sqrt
-from wngUtil import clltRib
+from BOPTools import SplitAPI
+from wngProject import rdPrjDat
+from wngUtil import clltRib, delSteps, mark, marked, openDoc, ribList
 
-
-apcP = App.Console.PrintMessage
+# this FreeCadWing module makes solids from the ribs and cuts them for the spars
+# and the ailerons that are given in project.lis. Each rib is one object that
+# consists of the pieces between the cuts. If it is run again the old solids are
+# replaced
 
 
 prjData = rdPrjDat()
+doc = openDoc(prjData, 'rib', 'FreeCadWingMkRib')
+delSteps(doc, 'cut')
 
-prjName = prjData["prjName"]
-wkDir   = prjData["wkDir"]
-datFlName = wkDir + prjData["datFlName"]
+ribs = ribList(doc, 'end', 'rib')
+nTip = len(ribs) - 1
+scDat, xRoot, xTip = clltRib(doc, ribs, prjData['plankThk'])
 
+chord = [sc[2] for sc in scDat]
+zRib  = [rib.Shape.BoundBox.Center.z for rib in ribs]
+tRib  = prjData['ribThk']
 
-doc = App.ActiveDocument
-if not doc:
-  docName2 = wkDir + prjName + ".FCStd"    
-  App.openDocument(docName2)
-  doc = App.ActiveDocument
-
-
-
-scDat, cList, rDat = clltRib(App,4,5,3.5)
-
-l1 = len(scDat)-1
-
-ribN = cList[0]
-ribK = cList[l1]
-rkNm = ribK.FullName
+# the cutting planes are larger than the wing by dR to ensure that they
+# actually cut through the first and the last rib
+bBox = FreeCAD.BoundBox()
+for loft in marked(doc, 'loft'):
+  bBox.add(loft.Shape.BoundBox)
+dR = 0.05*bBox.XLength + tRib
 
 
-zM = ribK.Shape.CenterOfGravity[2]
-outStr=f'l1 {l1:3d}  {rkNm:s} zM {zM:8.3f}\n'
-apcP(outStr)
-
-alf1 = rDat['alf1']
-fhi1 = radians(90-alf1)
-alf2 = rDat['alf2']
-x0 = rDat['xMin']
-
-
-outStr=f'x0 {x0:9.5f} fhi1 {fhi1:8.5f}   alf1 {alf1:8.2f}\n'
-apcP(outStr)
-
-datFlName = wkDir + prjData["datFlName"]
-
-tRib=0.5
-cSld = []
+def mkPlane(jA, xA, jB, xB):
+  # plane parallel to y through x = xA at rib jA and x = xB at rib jB
+  zA, zB = zRib[jA] - dR, zRib[jB] + dR
+  yA, yB = bBox.YMin - dR, bBox.YMax + dR
+  dx = (xB - xA)/(zRib[jB] - zRib[jA])*dR
+  pnts = [(xA-dx, yA, zA), (xB+dx, yA, zB), (xB+dx, yB, zB), (xA-dx, yB, zA), (xA-dx, yA, zA)]
+  pln = mark(doc.addObject('Part::Feature','cutPln'), 'cut')
+  pln.Shape = Part.Face(Part.makePolygon([FreeCAD.Vector(*p) for p in pnts]))
+  if FreeCAD.GuiUp:
+    pln.ViewObject.Visibility = False
+  return pln.Shape
 
 
-jT = 1
-if jT > 0:
-  for k in range(l1+1):
-    outStr=f'{k:3d}  {scDat[k][0]:s} \n'
-    apcP(outStr)
-    cShp = cList[k].Shape
-    
-    fExt = cShp.Faces[0]
-    
-    extV= App.Vector(0, 0, tRib)  # extrusion
-    
-    # Convert shell to solid
-    extruded_solid = Part.Solid(fExt.extrude(extV))
-    
-    # Create a new object in the document for the solid
-    extruded_obj = doc.addObject("Part::Feature", "ExtSld")
-    extruded_obj.Shape = extruded_solid
-    
-    cSld.append([extruded_obj,[cList[k].Name]])
-    
-    
-    apcP('FCD cut finished')
+cuts = []    # first rib, last rib, plane
+for posR, posT, wR, wT in prjData['spar']:
+  xR = xRoot + posR[1] if posR[0] == 'auto' else posR[1]/100*chord[0]
+  xT = xTip  + posT[1] if posT[0] == 'auto' else posT[1]/100*chord[nTip]
+  for f in (-0.5, 0.5):
+    cuts.append((0, nTip, mkPlane(0, xR + f*wR, nTip, xT + f*wT)))
 
-    
-    l1= len(scDat)
-    
+for jA, jB, dA, dB in prjData['aileron']:
+  if jB > nTip:
+    raise ValueError(f'aileron: there is no rib {jB}, the last one is {nTip}')
+  cuts.append((jA, jB, mkPlane(jA, (1 - dA/100)*chord[jA], jB, (1 - dB/100)*chord[jB])))
 
-  # the cutting plane is made slightly longer by dz to ensure
-  # that it actually cuts through the first and last rib
-  dz= 2.5; tLngr=5; tLngr2=0.5*tLngr
-  zLen = rDat['cMax'].EndPoint[2] + dz
+for k, rib in enumerate(ribs):
+  sld  = rib.Shape.Faces[0].extrude(FreeCAD.Vector(0, 0, tRib))
+  plns = [pln for jA, jB, pln in cuts if jA <= k <= jB]
+  if plns:
+    sld = SplitAPI.slice(sld, plns, 'Split')
+  if len(sld.Solids) != len(plns) + 1:
+    raise RuntimeError(f'rib {k}: {len(sld.Solids)} instead of {len(plns) + 1} pieces, check spar and aileron in project.lis')
+  obj = mark(doc.addObject('Part::Feature','RibSld'), 'cut', k)
+  obj.Label = f'Rib {k}'
+  obj.Shape = sld
+  FreeCAD.Console.PrintMessage(f'rib {k:3d}  z {zRib[k]:8.2f}  chord {chord[k]:8.2f}  {len(plns)} cuts\n')
 
-  rctn=doc.getObject('Rectangle')
-  rctn.Length = zLen + 2*dz  # the distance to the end of the rectangle is 
-  doc.recompute()
+if FreeCAD.GuiUp:
+  for obj in marked(doc, 'loft', 'end', 'rib'):
+    obj.ViewObject.Visibility = False
 
-  xOrg = rDat['xMin'] - zLen*tan(fhi1) + tLngr2
-  outStr=f'{fhi1:8.5f}   xOrg  {xOrg:8.2f}\n'
-  apcP(outStr)
-  rctShp = rctn.Shape.copy()
-
-  zOrg=zLen + dz
-  rctShp.Placement = App.Placement(App.Vector(xOrg+tLngr,-15,zOrg),App.Rotation(App.Vector(0,1,0),alf1))
-
-# Add rotated rectangle as a temporary object
-  rctRotObj = doc.addObject("Part::Feature", "cutPln1")
-  rctRotObj.Shape = rctShp
-
-
-  rctShp2 = rctn.Shape.copy()
-  rctShp2.Placement = App.Placement(App.Vector(xOrg-tLngr,-15,zOrg),App.Rotation(App.Vector(0,1,0),alf2))
-
-# Add rotated rectangle as a temporary object
-  rctRotObj2 = doc.addObject("Part::Feature", "cutPln2")
-  rctRotObj2.Shape = rctShp2
-
-jT = 1
-if jT > 0:
-  bp = BOPFeatures.BOPFeatures(App.activeDocument())  
-  for k in range(l1):
-    apcP( str(k) + ' cut  ' + cSld[k][0].Name +  '\n')
-    bp.make_multi_common([cSld[k][0].Name,"cutPln1", ])
-
-  for k in range(l1):
-    apcP( str(k) + ' cut  ' + cSld[k][0].Name +  '\n')
-    bp.make_multi_common([cSld[k][0].Name, "cutPln2", ])
-
-  App.ActiveDocument.recompute()
-
-  # the trailing edge is cut to accommodate the aileron
-  jA =  5  #  'Common006'  # rib where aileron starts
-  jB = 17  #  'Clone2D003'  #          "        ends (tip)
-  
-  tA = 0.25  # depth of aileron in % of profile 
-
-  xA = (1.0 - tA)*scDat[jA][2]; xB = (1.0 - tA)*scDat[jB][2]
-  zA = cList[jA].Shape.CenterOfMass[2]
-  zB = cList[jB].Shape.CenterOfMass[2]
-  
-  # xB is the tip profile 
-  fhiA = atan((xB-xA)/(zB - zA))
-  lAB = sqrt((xB-xA)**2 + (zB - zA)**2)
-
-  alf3 = 90 + degrees(fhiA)
-  outStr=f'xA {xA:8.2f}   xB {xB:8.2f}   zA {zA:8.2f}   zB {zB:8.2f}   lAB {lAB:8.2f}\n'
-  apcP(outStr)
-
-  rctn3 = Draft.make_clone(doc.Rectangle)
-  xOrg  = xB
-  outStr=f'{alf3:8.5f}   xOrg  {xOrg:8.2f}\n'
-  apcP(outStr)
-
-  rctShp3 = rctn.Shape.copy()
-  rctShp3.Placement = App.Placement(App.Vector(xOrg,-15,zOrg),App.Rotation(App.Vector(0,1,0),alf3))
-
-# Add rotated rectangle as a temporary object
-  rctRotObj3 = doc.addObject("Part::Feature", "cutPln3")
-  rctRotObj3.Shape = rctShp3
-
-  cLc = [17, 13, 12, 11, 10, 9, 8, 7, 6] 
-  for k in range(len(cLc)):
-    apcP( str(k) + ' cut  ' + cSld[cLc[k]][0].Name +  '\n')
-    bp.make_multi_common([cSld[cLc[k]][0].Name,"cutPln3", ])
-
-
-jT = 1
-if jT > 0:
-  rctn2 = Draft.make_clone(doc.Rectangle)
-  xOrg = xOrg + 2*tLngr2
-  outStr=f'{fhi1:8.5f}   xOrg  {xOrg:8.2f}\n'
-  apcP(outStr)
-  
-  # rctn2.Placement = App.Placement(App.Vector(xOrg,-15,zOrg),App.Rotation(App.Vector(0,1,0),alf1))
-  
-  # when the solids are cut the result is a rectangle inside the rib, where
-  # the longer edges are the sides of the profile, but the profile faces are
-  # not cut. Below one of the profile faces is being cut by these rectangles
-  for k in range(l1):
-    for lx in cSld[k][0].InList:
-      cSld[k][1].append(lx.Name)
-    apcP('##' + str(k) + '  ' + str(cSld[k][1]) + '\n')
-  
-  for k in range(l1):
-   cX=bp.make_cut([cSld[k][1][0],cSld[k][1][1], ])
-   cY=bp.make_cut([cX.Name,cSld[k][1][2], ])
-
-   if len(cSld[k][1]) > 3:
-     apcP('-#-#' + str(k) + '  ' + str(cSld[k][1]) + cY.Name + '\n')	
-     cZ=bp.make_cut([cY.Name,cSld[k][1][3], ])
-
-   apcP(cSld[k][1][0] + '  ' + cSld[k][1][1] + '  ' + cX.Name + '  ' + cSld[k][1][2] + '\n')
-  
-  # doc.save()
-  apcP('cut solid finished\n')
-
-
-App.ActiveDocument.recompute()
+doc.recompute()
+doc.save()

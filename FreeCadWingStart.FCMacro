@@ -19,24 +19,21 @@
 #     version v2.0.0
 #
 
-
 import FreeCAD
-# wngProject.py reads the project name, the work directory and the names of the
-# input files from wngProject.lis. Both files are in the directory of this macro,
-# which is added to the search path for the modules imported below
 import os, sys
+# The modules and wngProject.lis are in the directory of this macro. It is put in
+# front of the search path, so that no older copies in other directories are used
 for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
   if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
-    if mcDir not in sys.path:
-      sys.path.append(mcDir)
+    if mcDir in sys.path:
+      sys.path.remove(mcDir)
+    sys.path.insert(0, mcDir)
     break
-from wngProject import rdPrjDat
-from FreeCAD import Base
 import Draft
-import Part
 import importAirfoilDAT
-from utilFCD2 import splitStr
 from utilFCD2 import rdWngDat
+from wngProject import rdPrjDat
+from wngUtil import findDoc, mark, prjFile
 
 # this FreeCadWing module generates the end ribs of the 
 # two wing sections and the surface by lofting the ribs
@@ -44,125 +41,52 @@ from utilFCD2 import rdWngDat
 
 
 prjData = rdPrjDat()
-prjName   = prjData["prjName"]
-wkDir     = prjData["wkDir"]
-datFlName = prjData["datFlName"]
 
-# profiles
-prfl1Name = prjData["prfl1Name"]
-prfl2Name = prjData["prfl2Name"]
+# the file is generated from scratch
+doc = findDoc(prjData)
+if doc:
+  FreeCAD.closeDocument(doc.Name)
+doc = FreeCAD.newDocument(prjData['prjName'])
+FreeCAD.setActiveDocument(doc.Name)
+if FreeCAD.GuiUp:
+  import FreeCADGui
+  FreeCADGui.activateWorkbench('DraftWorkbench')
 
-# set to +1 to write debug output
-infWrt = -1
 
-# ==== no changes below this line ======
-prfl1Name = wkDir + prfl1Name
-prfl2Name = wkDir + prfl2Name
-flName    = wkDir + datFlName
+def rdPrfl(prflName):
+  # reads the contour of a profile and returns it as spline of length 1
+  nOld = len(doc.Objects)
+  importAirfoilDAT.insert(prjData['wkDir'] + prflName, doc.Name)
+  wire = [obj for obj in doc.Objects[nOld:] if 'Points' in obj.PropertiesList][0]
+  return Draft.makeBSpline(wire.Points)
 
+
+def endRib(bs, z, chord):
+  # rib at the end of a section
+  rib = Draft.clone(bs)
+  rib.Placement = FreeCAD.Placement(FreeCAD.Vector(0,0,z), FreeCAD.Rotation())
+  rib.Scale = (chord, chord, 1.00)
+  return mark(rib, 'end')
+
+
+bs1 = rdPrfl(prjData['prfl1Name'])
+bs2 = rdPrfl(prjData['prfl2Name'])
 
 # inner and outer wing are generated in a loop
-for jTst in range(2):
+for jB in range(2):
+  wDat = rdWngDat(prjData['wkDir'] + prjData['datFlName'], jB)
+  zInr, zOut, scFi, scFo = wDat[2:6]
 
-    wDat = rdWngDat(flName, jTst)
-    
-    bLocInr = wDat[0]
-    wSpan = wDat[1]  
-    zInr  = wDat[2]  
-    zOut  = wDat[3]  
-    scFi  = wDat[4]  
-    scFo  = wDat[5]
+  sctn = [endRib(bs1 if jB == 0 else bs2, zInr, scFi), endRib(bs2, zOut, scFo)]
+  loft = mark(doc.addObject('Part::Loft','Loft'), 'loft')
+  loft.Sections = sctn
+  loft.Solid  = True
+  loft.Ruled  = False
+  loft.Closed = False
+  doc.recompute()
 
-    # inner wing
-    if (jTst == 0):
-        
-        try:
-           App.setActiveDocument("Unnamed")
-        except Exception:
-           App.newDocument("Unnamed")	
+if FreeCAD.GuiUp:
+  FreeCADGui.activeDocument().activeView().viewDefaultOrientation()
+  FreeCADGui.SendMsgToActiveView('ViewFit')
 
-        App.setActiveDocument("Unnamed")
-        App.ActiveDocument=App.getDocument("Unnamed")
-        Gui.ActiveDocument=Gui.getDocument("Unnamed")
-        Gui.activeDocument().activeView().viewDefaultOrientation()
-
-        importAirfoilDAT.insert(u"/" + prfl1Name,"Unnamed")
-
-        sFo =  App.ActiveDocument.getObject("Wire")
-
-        if "Placement" in sFo.PropertiesList:
-            sfpl = sFo.Placement
-        sfpl_Points = sFo.Points
-        sfpl_closed = sFo.Closed
-
-        if infWrt > 0:
-          oF = open('out.lis','w')
-          oF.write('bLocInr ' + str(bLocInr) +'\n') 
-          oF.write('wSpan   ' + str(wSpan  ) +'\n')
-          oF.write('zInr    ' + str(zInr   ) +'\n')
-          oF.write('zOut    ' + str(zOut   ) +'\n')
-          oF.write('scFi    ' + str(scFi   ) +'\n')
-          oF.write('scFo    ' + str(scFo   ) +'\n')
-          
-          oF.flush()
-          
-          oF.write(str(sFo))
-          oF.write('\n\n')
-                      
-          oF.write('Points\n')
-          oF.write(str(sfpl_Points))
-          oF.close()
-
-        bs1 = Draft.makeBSpline(sfpl_Points)
-        cS2a1 = ""
-        cS2a2 = "001"
-
-        importAirfoilDAT.insert(u"/" + prfl2Name,"Unnamed")
-
-        sFo1 =  App.ActiveDocument.getObject("Wire001")
-
-        if "Placement" in sFo1.PropertiesList:
-            sfpl = sFo1.Placement
-        sfpl_Points = sFo1.Points
-        sfpl_closed = sFo1.Closed
-                
-        bs2 = Draft.makeBSpline(sfpl_Points)
-
-    else:
-        cS2a1 = "002"
-        cS2a2 = "003"
-    
-    if (jTst==0):
-        bs1 = FreeCAD.getDocument("Unnamed").getObject("BSpline")
-    else:
-        bs1 = FreeCAD.getDocument("Unnamed").getObject("BSpline001")
-    
-    cS2_ = "Clone2D"
-    cS21 = cS2_ + cS2a1
-    cS22 = cS2_ + cS2a2
-    
-    
-    
-    Gui.activateWorkbench("DraftWorkbench")
-    Draft.clone(bs1)
-    FreeCAD.getDocument("Unnamed").getObject(cS21).Placement = App.Placement(App.Vector(0,0,zInr),App.Rotation(App.Vector(0,0,1),0))
-    FreeCAD.getDocument("Unnamed").getObject(cS21).Scale = (scFi, scFi, 1.00)
-    
-    bs2 = FreeCAD.getDocument("Unnamed").getObject("BSpline001")
-
-    Draft.clone(bs2)
-    FreeCAD.getDocument("Unnamed").getObject(cS22).Placement = App.Placement(App.Vector(0,0,zOut),App.Rotation(App.Vector(0,0,1),0))
-    FreeCAD.getDocument("Unnamed").getObject(cS22).Scale = (scFo, scFo, 1.00)
-    
-    
-    #Gui.SendMsgToActiveView("ViewFit")
-    App.getDocument('Unnamed').addObject('Part::Loft','Loft')
-    exec("App.getDocument('Unnamed').ActiveObject.Sections=[App.getDocument('Unnamed')." + cS21 + ", App.getDocument('Unnamed')." + cS22 + ", ]")
-    App.getDocument('Unnamed').ActiveObject.Solid=True
-    App.getDocument('Unnamed').ActiveObject.Ruled=False
-    App.getDocument('Unnamed').ActiveObject.Closed=False
-    App.ActiveDocument.recompute()
-
-
-flName = wkDir + prjName + ".FCStd"
-App.getDocument("Unnamed").saveAs(u"/" + flName)
+doc.saveAs(prjFile(prjData))

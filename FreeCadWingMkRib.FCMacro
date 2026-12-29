@@ -21,158 +21,63 @@
 #
 # -*- coding: utf-8 -*-
 
-
 import FreeCAD
-# wngProject.py reads the project name, the work directory and the names of the
-# input files from wngProject.lis. Both files are in the directory of this macro,
-# which is added to the search path for the modules imported below
 import os, sys
+# The modules and wngProject.lis are in the directory of this macro. It is put in
+# front of the search path, so that no older copies in other directories are used
 for mcDir in (os.path.dirname(os.path.abspath(globals().get('__file__', ''))), FreeCAD.getUserMacroDir(True)):
   if os.path.isfile(os.path.join(mcDir, 'wngProject.py')):
-    if mcDir not in sys.path:
-      sys.path.append(mcDir)
+    if mcDir in sys.path:
+      sys.path.remove(mcDir)
+    sys.path.insert(0, mcDir)
     break
-from wngProject import rdPrjDat
-import DraftTools
 import Draft
-import Part
 from utilFCD2 import rdWngDat
+from wngProject import rdPrjDat
+from wngUtil import delSteps, mark, marked, openDoc, setRibNo
+
+# this FreeCadWing module generates the ribs between the ends of the two wing
+# sections by cutting the lofts. If it is run again, e.g. after a change of the
+# number of ribs in the geometry file, the old ribs are replaced
 
 
 prjData = rdPrjDat()
-prjName = prjData["prjName"]
-wkDir   = prjData["wkDir"]
-datFlName = wkDir + prjData["datFlName"]
+doc = openDoc(prjData, 'loft', 'FreeCadWingStart')
+delSteps(doc, 'rib')
 
+ends  = marked(doc, 'end')      # start and end of the inner, start and end of the outer section
+lofts = marked(doc, 'loft')
 
-oF = open('out.lis','w')
+# the cutting rectangle is larger than the wing by 5% of the largest chord
+bBox = lofts[0].Shape.BoundBox
+bBox.add(lofts[1].Shape.BoundBox)
+dR = 0.05*bBox.XLength
+rec = Draft.makeRectangle(length=bBox.XLength + 2*dR, height=bBox.YLength + 2*dR, face=True, support=None)
+mark(rec, 'rib')
 
-docName2 = wkDir + prjName + ".FCStd"
-App.openDocument(docName2)
-doc = FreeCAD.activeDocument()
-docName = prjName
-
+kRib = 0
+setRibNo(ends[0], kRib)
 for jB in range(2):   # jB =0 -> inner wing     jB =1 ->outer wing
+  wDat = rdWngDat(prjData['wkDir'] + prjData['datFlName'], jB)
+  zInr = wDat[2]
+  nRib = int(wDat[7])
+  dZ   = wDat[8]/(nRib + 1)
 
-  if (jB==0):
-    # the cutting rectangle was made for a chord of 180, for larger ones it is enlarged
-    scR = max([1.0] + [c/180.0 for jW in range(2) for c in rdWngDat(datFlName, jW)[4:6]])
-    pl = FreeCAD.Placement()
-    pl.Rotation.Q = (0.0,0.0,0.0,1.0)
-    pl.Base = FreeCAD.Vector(-10.0*scR,-15.0*scR,0.0)
-    rec = Draft.makeRectangle(length=220.0*scR,height=60.0*scR,placement=pl,face=False,support=None)
-    Draft.autogroup(rec)
-    # FreeCAD.getDocument(docName).
-    doc.getObject("Rectangle").MakeFace = True
-    cSca = ""
-    cLa  = ""
-    kClx= 1
-    kCsg= 3
-    nRibOffs  = 0
-  else:
-    cLa = "001"  # loft number
-    # for the outer segment the number of ribs of the 
-    # inner segment must be stored
-    wDat = rdWngDat(datFlName, 0)
-    nRibOffs  = int(wDat[7])
-    kCsg = 3
-    kClx = int(nRibOffs) + 1
-    if (kClx > 9):
-      cSca = "0" + str(nRibOffs)
-    else:
-      cSca = "00" + str(nRibOffs)
-    oF.write('wDat[7]  ' + str(wDat[7]) +'\n')
-  
-  
-  wDat = rdWngDat(datFlName, jB)
-  
-  cS2_ = "Common"
-  
-  bLocInr = wDat[0]  # 0=inner wing     1=outer wing
-  wSpan = wDat[1]  # 650
-  zInr  = wDat[2]  # 0.0
-  zOut  = wDat[3]  # 280
-  nRib  = wDat[7] + 1.0 # nRib is float to make division easy, 1.0 is added since range stops at n-1
-  zLen  = wDat[8]
+  for j in range(1, nRib + 1):
+    kRib += 1
+    pln = mark(Draft.clone(rec), 'rib')
+    pln.Placement = FreeCAD.Placement(FreeCAD.Vector(bBox.XMin - dR, bBox.YMin - dR, zInr + j*dZ), FreeCAD.Rotation())
+    rib = mark(doc.addObject('Part::MultiCommon','Common'), 'rib', kRib)
+    rib.Shapes = [pln, lofts[jB]]
 
-  dZ = zLen/nRib
-  zR = zInr + dZ
-  
-  # output for debugging
-  infWrt = -1
-  if infWrt > 0:  
-    oF.write('bLocInr ' + str(bLocInr) +'\n') 
-    oF.write('wSpan   ' + str(wSpan  ) +'\n')
-    oF.write('zInr    ' + str(zInr   ) +'\n')
-    oF.write('zOut    ' + str(zOut   ) +'\n')
-    oF.write('zLen    ' + str(zLen   ) +'\n')
-    oF.write('kCsg    ' + str(kCsg   ) +'\n')
-    oF.write('nRib    ' + str(nRib   ) +'\n')
-    
-    oF.close()
-    
-  
-    oF= open('tmp.lis','w')
-    oF.write("nRibOffs " + str(nRibOffs) + "\n")
-    oF.write("cSca " + str(cSca) + "\n")
-    oF.write("kCsg " + str(kCsg) + "\n")
-    oF.write("kClx " + str(kClx) + "\n")
-    oF.flush()
-  
-  
-  for j in range(1,int(nRib)):
-    cSc = cS2_ + cSca   # common
-    # for the inner segment the clone counter starts 
-    # at 4 (i.e. kClx=2) because the base rib has been 
-    # cloned 4 times for root and tip rib of each segment
-    if (kClx+kCsg > 9):
-      cS1 = "Clone2D0" + str(kClx + kCsg)
-    else:
-      cS1 = "Clone2D00" + str(kClx + kCsg)
- 
-    if infWrt > 0:
-      oF.write(str(kClx) + '  cS1  ' + cS1 + '  cSc  ' + cSc + ' a ' + cSca + '    ' + str(zR) + '\n')
-      oF.flush()
+  # the last rib of the section is one of the end profiles
+  kRib += 1
+  setRibNo(ends[2*jB + 1], kRib)
 
-    Draft.clone(FreeCAD.ActiveDocument.Rectangle)
-  
-    FreeCAD.getDocument(docName).getObject(cS1).Placement = App.Placement(App.Vector(-15*scR,-20*scR,zR),App.Rotation(App.Vector(0,0,1),0))
-    App.activeDocument().addObject("Part::MultiCommon",cSc)
-    jStp=0
-    csL = "Loft" + cLa
-    exec("App.activeDocument()." + cSc + ".Shapes = [App.activeDocument()." + cS1 + ", App.activeDocument()." + csL + ",]")
-    zR = zR + dZ
-    if (kClx > 9):
-      cSca = "0" + str(kClx)
-    else:
-      cSca = "00" + str(kClx)
-  
-    kClx=kClx+1
-  
-    App.ActiveDocument.recompute()
-    jStp=0
+doc.recompute()
 
-if infWrt > 0:  
-  oF.close()
+if FreeCAD.GuiUp:
+  rec.ViewObject.Visibility = False
 
-# Below, a list of all objects in the model is generated. To generate a drawing 
-# of the ribs open the file and in FreeCAD select the ribs from tip to root one 
-# after another to find their designation. Write consecutive numbers behind each 
-# objekt in the obj<prjName>.lis file and save it as e.g. obj<prjName>2.lis. 
-# Then run FreeCadWingPrnRib, which places all ribs on an svg page. Unfortunately 
-# I did not find a way to assign the colour red rgb=FF0000 to the rib contours so 
-# assigning the color red to be done manually if you want to generate an input File
-# for a laser cutter
-
-objList = App.ActiveDocument.Objects
-
-
-objFlName = "obj" + prjName + '.lis'
-oF = open(wkDir + objFlName,'w')
-for k in range(len(objList)):
-  obj = objList[k]
-  oF.write(str(k) + '   ' + obj.FullName + '\n')
-
-oF.close()
-
+FreeCAD.Console.PrintMessage(f'{kRib + 1} ribs, number 0 (root) to {kRib} (tip)\n')
 doc.save()
