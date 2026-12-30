@@ -7,6 +7,7 @@ datFlName = wDatAr76.lis                # wing geometry
 prfl1Name = Ar76_rib1.dat               # profile at the root, rib 1 of the plan
 prfl2Name = Ar76_rib5.dat               # profile at the end of the inner section and at the tip, rib 5 of the plan
 tipFlName = tipAr76.lis                 # cross-sections of the rounded wing tip, optional
+tipRib    = 154, 296, 439               # ribs 6, 7 and 8 of the plan in the tip: distance from the end of the outer section, optional
 
 mirror    = off                         # adds both halves of the wing with dihedral. Without this line: off
 sweep     = 4.7, 143                    # only for mirror = on: angle in degrees, half width of the center section at the leading edge
@@ -16,6 +17,7 @@ plankThk  = 12.7                        # nose planking, only for the scale fact
 
 # Cuts. The ribs are numbered from 0 at the root to the tip, the rib between the
 # two sections is counted once. Without these lines the ribs are not cut
+# Spars, and ailerons up to the last rib of the outer section (17), also cut the ribs in the tip
 # spar    = x root, x tip, width root, width tip     one line for each spar
 #           x: middle of the spar in % of the chord, or auto+d: d mm behind the
 #           position that is calculated from the thickest point of the profile

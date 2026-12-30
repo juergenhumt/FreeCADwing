@@ -29,7 +29,7 @@ PRJ_FILE = 'wngProject.lis'
 SET_FILE = 'project.lis'
 TXT_KEYS = ('prjName', 'datFlName', 'prfl1Name', 'prfl2Name', 'template')
 NUM_KEYS = ('ribThk', 'plankThk', 'prnScale', 'prnMargin', 'prnGap', 'prnNum')
-OPT_KEYS = ('tipFlName', 'cutout', 'mirror', 'sweep')   # may be missing
+OPT_KEYS = ('tipFlName', 'cutout', 'mirror', 'sweep', 'tipRib')   # may be missing
 LST_KEYS = ('spar', 'aileron')     # any number of lines, also none
 
 
@@ -79,6 +79,14 @@ def rdCutout(val):
   return tk
 
 
+def rdTipRib(val):
+  """ distances of the ribs in the wing tip from the end of the outer section (mm) """
+  tk = [float(s) for s in val.split(',')]
+  if tk[0] <= 0 or any(b <= a for a, b in zip(tk[:-1], tk[1:])):
+    raise ValueError('the distances must be larger than 0 and increase')
+  return tk
+
+
 def rdSweep(val):
   """ angle in degrees, half width of the center section at the leading edge (mm) """
   tk = [float(s) for s in val.split(',')]
@@ -122,6 +130,8 @@ def rdPrjDat(flName=None):
         prjData[key].append(rdAileron(val))
       elif key == 'cutout':
         prjData[key] = rdCutout(val)
+      elif key == 'tipRib':
+        prjData[key] = rdTipRib(val)
       elif key == 'sweep':
         prjData[key] = rdSweep(val)
       elif key == 'mirror':
@@ -136,6 +146,8 @@ def rdPrjDat(flName=None):
   missing = [key for key in TXT_KEYS + NUM_KEYS if key not in prjData]
   if missing:
     raise ValueError(f'{setName}: no entry for {", ".join(missing)}')
+  if 'tipRib' in prjData and 'tipFlName' not in prjData:
+    raise ValueError(f'{setName}: tipRib needs a wing tip, there is no entry tipFlName')
   for key in ('ribThk', 'prnScale'):
     if prjData[key] <= 0:
       raise ValueError(f'{setName}: {key} must be larger than 0')

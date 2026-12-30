@@ -38,7 +38,7 @@ Enter the example in wngProject.lis, start FreeCAD, then load and run the macros
 Each macro saves the FreeCAD file. After a change of the settings run the first macro that is affected and those behind it again, they replace their old objects:
 - profiles, span, chords, tip,
   cutout                          all macros
-- number of ribs                  FreeCadWingMkRib, CutSld and PrnSld. The rib numbers of
+- number of ribs, tipRib          FreeCadWingMkRib, CutSld and PrnSld. The rib numbers of
                                   the aileron in project.lis may have to be changed, too
 - ribThk, spar, aileron           FreeCadWingCutSld and PrnSld
 - template, scale, margins        FreeCadWingPrnSld
@@ -67,7 +67,10 @@ B)    Use FreeCADwing for your own projects
   only with mirror = on. Outer 
   wing data start in line 8, after the first nRib.
 - if the wing has a rounded tip create a file with its cross-sections and enter it as 
-  tipFlName in project.lis. The tip is one solid, it is not cut and not drawn
+  tipFlName in project.lis. The tip is one solid. Without the entry tipRib it has no ribs
+- tipRib in project.lis adds ribs in the rounded tip: their distances from the end of the 
+  outer section. They are numbered behind the others. Spars, and ailerons that reach the last 
+  rib of the outer section, run straight on into the tip and cut the ribs that are long enough
 - if the trailing edge has a cut-out at the root enter cutout in project.lis: half width and
   depth in mm, the start of the lowered upper side in % of the chord and the thickness of 
   the edge in mm. Both profiles have to be the same. The spar positions refer to the chord without the cut-out

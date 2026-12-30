@@ -78,6 +78,19 @@ for jB in range(2):   # jB =0 -> inner wing     jB =1 ->outer wing
   kRib += 1
   setRibNo(ends[2*jB + 1], kRib)
 
+# ribs in the rounded tip, if there are any in project.lis
+if 'tipRib' in prjData:
+  tip = [obj for obj in marked(doc, 'tip') if obj.isDerivedFrom('Part::Loft')][0]
+  box = tip.Shape.BoundBox
+  for dz in prjData['tipRib']:
+    if box.ZMin + dz >= box.ZMax:
+      raise ValueError(f'tipRib: {dz:g} is outside of the wing tip, which is {box.ZLength:.1f} long')
+    kRib += 1
+    pln = mark(Draft.clone(rec), 'rib')
+    pln.Placement = FreeCAD.Placement(FreeCAD.Vector(bBox.XMin - dR, bBox.YMin - dR, box.ZMin + dz), FreeCAD.Rotation())
+    rib = mark(doc.addObject('Part::MultiCommon','Common'), 'rib', kRib)
+    rib.Shapes = [pln, tip]
+
 doc.recompute()
 
 if FreeCAD.GuiUp:

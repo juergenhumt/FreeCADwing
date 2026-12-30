@@ -44,8 +44,10 @@ prjData = rdPrjDat()
 doc = openDoc(prjData, 'rib', 'FreeCadWingMkRib')
 delSteps(doc, 'cut')
 
-ribs = ribList(doc, 'end', 'rib')
-nTip = len(ribs) - 1
+allRibs = ribList(doc, 'end', 'rib')
+# the last rib of the outer section, ribs in the rounded tip follow behind it
+nTip = max(rib.RibNo for rib in ribList(doc, 'end'))
+ribs, tipRibs = allRibs[:nTip+1], allRibs[nTip+1:]
 # with a cut-out the spars and scale factors refer to the full profile at the root
 full = ribList(doc, 'cutout')
 scDat, xRoot, xTip = clltRib(doc, full + ribs[1:] if full else ribs, prjData['plankThk'])
@@ -60,14 +62,18 @@ bBox = FreeCAD.BoundBox()
 for loft in marked(doc, 'loft'):
   bBox.add(loft.Shape.BoundBox)
 dR = 0.05*bBox.XLength + tRib
+# cuts that reach the last rib of the outer section run straight on into the tip
+zTip = tipRibs[-1].Shape.BoundBox.Center.z - zRib[nTip] if tipRibs else 0
 
 
 def mkPlane(jA, xA, jB, xB):
   # plane parallel to y through x = xA at rib jA and x = xB at rib jB
-  zA, zB = zRib[jA] - dR, zRib[jB] + dR
+  ext = dR + (zTip if jB == nTip else 0)
+  zA, zB = zRib[jA] - dR, zRib[jB] + ext
   yA, yB = bBox.YMin - dR, bBox.YMax + dR
-  dx = (xB - xA)/(zRib[jB] - zRib[jA])*dR
-  pnts = [(xA-dx, yA, zA), (xB+dx, yA, zB), (xB+dx, yB, zB), (xA-dx, yB, zA), (xA-dx, yA, zA)]
+  slope = (xB - xA)/(zRib[jB] - zRib[jA])
+  xA, xB = xA - slope*dR, xB + slope*ext
+  pnts = [(xA, yA, zA), (xB, yA, zB), (xB, yB, zB), (xA, yB, zA), (xA, yA, zA)]
   pln = mark(doc.addObject('Part::Feature','cutPln'), 'cut')
   pln.Shape = Part.Face(Part.makePolygon([FreeCAD.Vector(*p) for p in pnts]))
   if FreeCAD.GuiUp:
@@ -87,9 +93,20 @@ for jA, jB, dA, dB in prjData['aileron']:
     raise ValueError(f'aileron: there is no rib {jB}, the last one is {nTip}')
   cuts.append((jA, jB, mkPlane(jA, (1 - dA/100)*chord[jA], jB, (1 - dB/100)*chord[jB])))
 
-for k, rib in enumerate(ribs):
+def reaches(pln, rib):
+  # does the plane cut a rib in the tip? Not, if less than 5 % of its chord would be cut off
+  z, box = rib.Shape.BoundBox.Center.z, rib.Shape.BoundBox
+  (xA, zA), (xB, zB) = [(v.X, v.Z) for v in sorted(pln.Vertexes, key=lambda v: v.Z)[::3]]
+  x = xA + (xB - xA)*(z - zA)/(zB - zA)
+  return box.XMin + 0.05*box.XLength < x < box.XMax - 0.05*box.XLength
+
+
+for k, rib in enumerate(allRibs):
   sld  = rib.Shape.Faces[0].extrude(FreeCAD.Vector(0, 0, tRib))
-  plns = [pln for jA, jB, pln in cuts if jA <= k <= jB]
+  if k <= nTip:
+    plns = [pln for jA, jB, pln in cuts if jA <= k <= jB]
+  else:
+    plns = [pln for jA, jB, pln in cuts if jB == nTip and reaches(pln, rib)]
   if plns:
     sld = SplitAPI.slice(sld, plns, 'Split')
   if len(sld.Solids) != len(plns) + 1:
@@ -97,7 +114,8 @@ for k, rib in enumerate(ribs):
   obj = mark(doc.addObject('Part::Feature','RibSld'), 'cut', k)
   obj.Label = f'Rib {k}'
   obj.Shape = sld
-  FreeCAD.Console.PrintMessage(f'rib {k:3d}  z {zRib[k]:8.2f}  chord {chord[k]:8.2f}  {len(plns)} cuts\n')
+  box = rib.Shape.BoundBox
+  FreeCAD.Console.PrintMessage(f'rib {k:3d}  z {box.Center.z:8.2f}  chord {chord[k] if k <= nTip else box.XLength:8.2f}  {len(plns)} cuts\n')
 
 if FreeCAD.GuiUp:
   for obj in marked(doc, 'loft', 'end', 'cutout', 'whole', 'rib'):
