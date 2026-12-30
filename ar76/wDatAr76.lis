@@ -1,0 +1,12 @@
+1     0=inr wng    1= out wng    0  line currently not used
+4065  wSpan  root rib to the last rib of full length (without the rounded tip), mm  1
+0     zInr                       2
+807.5 zOut   rib 5 of the plan, end of the slanted trailing edge     3
+1100  scFi  inner wing chord     4   root rib
+1470  scFo  outer wing chord     5
+2.8   ddl   angle of dihedral    6   (only used with mirror = on)
+3     nRib  number of ribs between root and end of inner segment
+1470  scFi  inner wing chord     8
+1470  scFo  outer wing chord     9
+2.8   ddlo  outer angle of dihedral  10   (only used with mirror = on)
+12    nRib  number of ribs between root and tip of outer segment

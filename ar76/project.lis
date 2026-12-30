@@ -1,0 +1,33 @@
+# Wing of the Arado Ar 76 with rounded tip, in mm of the real aircraft. Traced from the plan of Flying Scale Inc.
+# The ribs are at right angles to the leading edge, which is swept back. z is the distance along the leading edge
+# name = value, everything behind # is a comment. Lengths are in mm
+
+prjName   = Ar76Wing                    # name of the FreeCAD file, without .FCStd
+datFlName = wDatAr76.lis                # wing geometry
+prfl1Name = Ar76_rib1.dat               # profile at the root, rib 1 of the plan
+prfl2Name = Ar76_rib5.dat               # profile at the end of the inner section and at the tip, rib 5 of the plan
+tipFlName = tipAr76.lis                 # cross-sections of the rounded wing tip, optional
+
+mirror    = off                         # adds both halves of the wing with dihedral. Without this line: off
+sweep     = 4.7, 143                    # only for mirror = on: angle in degrees, half width of the center section at the leading edge
+
+ribThk    = 12.7                        # thickness of the ribs
+plankThk  = 12.7                        # nose planking, only for the scale factors in sclRib.lis
+
+# Cuts. The ribs are numbered from 0 at the root to the tip, the rib between the
+# two sections is counted once. Without these lines the ribs are not cut
+# spar    = x root, x tip, width root, width tip     one line for each spar
+#           x: middle of the spar in % of the chord, or auto+d: d mm behind the
+#           position that is calculated from the thickest point of the profile
+# aileron = first rib, last rib, depth at first rib, depth at last rib
+#           depth in % of the chord
+spar      = 18.9, 13.8, 32, 32         # front spar
+spar      = 92.5, 69.2, 20.5, 20.5     # rear spar
+aileron   = 5, 17, 22.5, 22.5
+
+# Drawing
+template  = A3_Landscape_blank.svg      # TechDraw template, or a file in this directory
+prnScale  = 0.12                        # scale of the ribs on the page
+prnMargin = 10                          # distance to the edge of the page
+prnGap    = 5                           # distance between the ribs
+prnNum    = 4                           # height of the rib numbers, 0 = no numbers

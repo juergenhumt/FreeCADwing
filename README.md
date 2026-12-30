@@ -10,11 +10,12 @@ The program files are in a directory FreeCADwing. All files (macros, *.py and wn
 - the wing geometry file, e.g. wDat19928.lis, has span, chords and number of ribs of the two wing sections
 - the wing tip file, e.g. tipCorben.lis, is optional. It has cross-sections of a wing tip, which is added to the outer section. The columns are explained in the file
 
-Three examples are included:
+Four examples are included:
 
 - ex1     tapered wing, ribs without cuts
 - ex2     the same wing, ribs cut for the main spar and the aileron
 - corben  wing of the Corben Super Ace with rounded tip, cut-out above the cockpit, two spars and aileron, in mm of the real aircraft, drawn at a scale of 0.12
+- ar76    wing of the Arado Ar 76 with rounded tip, two spars and aileron, swept back, two different profiles, in mm of the real aircraft, drawn at a scale of 0.12
 
 FreeCADwing was tested using FreeCAD version 1.0.2. With version 0.20.2 the loft of the outer wing section of ex1 and ex2 fails.
 
@@ -74,6 +75,10 @@ B)    Use FreeCADwing for your own projects
   dihedral (WingLeft, WingRight) and shows them instead of the flat half. They are only for 
   viewing: the ribs are made from the flat half, and the next macros hide the whole wing. To 
   see it again select WingLeft and WingRight in the model tree and press the space bar
+- if the wing is swept back enter sweep in project.lis: the angle and the half width of the 
+  center section at the leading edge. It is only used with mirror = on, which then also adds 
+  the center section (WingCenter). The ribs are at right angles to the leading edge, so the 
+  geometry file has the lengths along the leading edge and the flat half is built without sweep
 - enter names, spars and ailerons in project.lis
 - enter the directory in wngProject.lis and run the four macros
 

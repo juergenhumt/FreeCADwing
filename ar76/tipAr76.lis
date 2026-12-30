@@ -1,0 +1,20 @@
+# Rounded tip of the Ar 76 wing, cross-sections from the last rib of full length outwards (rib 5 of the plan at its outer end)
+# Outline from the top view of the plan, thickness from its ribs 6, 7 and 8
+# z     distance to the end of the outer section, mm
+# xLE   leading edge, mm behind the leading edge of the wing
+# xTE   trailing edge, mm
+# thk   thickness in % of the thickness at the end of the outer section
+# lift  mm by which the profile is raised
+#    z      xLE      xTE    thk    lift
+   35.0      0.0   1443.3   99.7    0.2
+   90.0      0.0   1385.6   98.3    0.9
+  154.0      0.1   1314.5   96.0    2.0
+  225.0     10.1   1231.1   92.1    3.8
+  296.0     34.4   1140.4   85.6    7.0
+  365.0     72.7   1046.8   71.3   15.3
+  430.0    125.6    944.6   52.6   25.1
+  480.0    183.1    855.9   39.0   30.2
+  520.0    247.6    765.8   26.7   33.8
+  548.0    313.5    683.2   16.2   36.0
+  565.0    375.3    605.7    8.8   37.2
+  574.0    431.7    542.0    4.7   37.8

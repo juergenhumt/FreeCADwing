@@ -29,7 +29,7 @@ PRJ_FILE = 'wngProject.lis'
 SET_FILE = 'project.lis'
 TXT_KEYS = ('prjName', 'datFlName', 'prfl1Name', 'prfl2Name', 'template')
 NUM_KEYS = ('ribThk', 'plankThk', 'prnScale', 'prnMargin', 'prnGap', 'prnNum')
-OPT_KEYS = ('tipFlName', 'cutout', 'mirror')   # may be missing
+OPT_KEYS = ('tipFlName', 'cutout', 'mirror', 'sweep')   # may be missing
 LST_KEYS = ('spar', 'aileron')     # any number of lines, also none
 
 
@@ -79,6 +79,16 @@ def rdCutout(val):
   return tk
 
 
+def rdSweep(val):
+  """ angle in degrees, half width of the center section at the leading edge (mm) """
+  tk = [float(s) for s in val.split(',')]
+  if len(tk) != 2:
+    raise ValueError('2 values needed: angle, half width of the center section')
+  if not 0 <= tk[0] < 45 or tk[1] < 0:
+    raise ValueError('the angle must be between 0 and 45 degrees, the half width not negative')
+  return tk
+
+
 def rdOnOff(val):
   if val.lower() not in ('on', 'off'):
     raise ValueError('on or off needed')
@@ -112,6 +122,8 @@ def rdPrjDat(flName=None):
         prjData[key].append(rdAileron(val))
       elif key == 'cutout':
         prjData[key] = rdCutout(val)
+      elif key == 'sweep':
+        prjData[key] = rdSweep(val)
       elif key == 'mirror':
         prjData[key] = rdOnOff(val)
       elif key in NUM_KEYS:

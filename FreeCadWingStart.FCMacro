@@ -41,7 +41,8 @@ from wngUtil import cutPrfl, findDoc, lofts, mark, marked, prjFile, setRibNo
 # two wing sections and the surface by lofting the ribs.
 # If project.lis has an entry tipFlName the wing tip is added, with an entry
 # cutout the trailing edge is cut out at the root. Only with mirror = on
-# both halves of the wing are added with dihedral. The ribs are made from the flat half
+# both halves of the wing are added with dihedral and sweep. The ribs are made from the
+# flat half
 #
 
 
@@ -132,7 +133,9 @@ def mkLoft(sctn, step):
 def mkWhole():
   # Both halves of the wing. For the dihedral the cross-sections are only shifted
   # upwards, not turned. So the halves fit together at the root and the span does
-  # not change. x points aft and y upwards, the left half is at positive z
+  # not change. x points aft and y upwards, the left half is at positive z.
+  # With the entry sweep the halves are turned backwards afterwards, together with
+  # their ribs, and joined by a center section between the root ribs
   datFl = prjData['wkDir'] + prjData['datFlName']
   inr, out = rdWngDat(datFl, 0), rdWngDat(datFl, 1)
   z0, z1 = inr[2], out[2]
@@ -146,9 +149,22 @@ def mkWhole():
       tn, yOfs = t1, (z1 - z0)*t0 - z1*t1
     mat = FreeCAD.Matrix(1,0,0,0,  0,1,tn,yOfs,  0,0,1,0,  0,0,0,1)
     left.append(loft.Shape.transformGeometry(mat))
-  right = [shp.mirror(FreeCAD.Vector(0,0,z0), FreeCAD.Vector(0,0,1)) for shp in left]
+  parts = [('WingLeft', left)]
+  if 'sweep' in prjData:
+    alf, wCtr = math.radians(prjData['sweep'][0]), prjData['sweep'][1]
+    root = marked(doc, 'end')[0].Shape
+    if wCtr <= root.BoundBox.XMax*math.sin(alf):
+      raise ValueError(f'sweep: the half width of the center section must be larger than {root.BoundBox.XMax*math.sin(alf):.1f}, '
+                       'the root ribs would touch each other at the trailing edge')
+    mat = FreeCAD.Matrix(math.cos(alf),0,math.sin(alf),-z0*math.sin(alf),  0,1,0,0,
+                         -math.sin(alf),0,math.cos(alf),z0*(1 - math.cos(alf)) + wCtr,  0,0,0,1)
+    left  = [shp.transformGeometry(mat) for shp in left]     # mirror ignores a placement
+    wires = [root.transformGeometry(mat).Wires[0]]
+    wires.append(wires[0].mirror(FreeCAD.Vector(0,0,z0), FreeCAD.Vector(0,0,1)))
+    parts = [('WingLeft', left), ('WingCenter', [Part.makeLoft(wires, True, True)])]
+  parts.append(('WingRight', [shp.mirror(FreeCAD.Vector(0,0,z0), FreeCAD.Vector(0,0,1)) for shp in left]))
 
-  for name, shps in (('WingLeft', left), ('WingRight', right)):
+  for name, shps in parts:
     obj = mark(doc.addObject('Part::Feature', name), 'whole')
     obj.Shape = Part.makeCompound(shps)
   if FreeCAD.GuiUp:
