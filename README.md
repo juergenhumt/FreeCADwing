@@ -15,7 +15,7 @@ Four examples are included:
 - ex1     tapered wing, ribs without cuts
 - ex2     the same wing, ribs cut for the main spar and the aileron
 - corben  wing of the Corben Super Ace with rounded tip, cut-out above the cockpit, two spars and aileron, in mm of the real aircraft, drawn at a scale of 0.12
-- ar76    wing of the Arado Ar 76 with rounded tip, two spars and aileron, swept back, two different profiles, in mm of the real aircraft, drawn at a scale of 0.12
+- ar76    wing of the Arado Ar 76 with rounded tip, two spars and aileron, swept back, profile Goe 638, in mm of the real aircraft, drawn at a scale of 0.12
 
 FreeCADwing was tested using FreeCAD version 1.0.2. With version 0.20.2 the loft of the outer wing section of ex1 and ex2 fails.
 

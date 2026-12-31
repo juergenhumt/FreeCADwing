@@ -1,11 +1,12 @@
 # Wing of the Arado Ar 76 with rounded tip, in mm of the real aircraft. Traced from the plan of Flying Scale Inc.
+# The profile is Goe 638. The profiles traced from ribs 1 and 5 of the plan, Ar76_rib1.dat and Ar76_rib5.dat, are much thicker (17 and 13 %).
 # The ribs are at right angles to the leading edge, which is swept back. z is the distance along the leading edge
 # name = value, everything behind # is a comment. Lengths are in mm
 
 prjName   = Ar76Wing                    # name of the FreeCAD file, without .FCStd
 datFlName = wDatAr76.lis                # wing geometry
-prfl1Name = Ar76_rib1.dat               # profile at the root, rib 1 of the plan
-prfl2Name = Ar76_rib5.dat               # profile at the end of the inner section and at the tip, rib 5 of the plan
+prfl1Name = Goe638.dat                  # profile at the root
+prfl2Name = Goe638.dat                  # profile at the end of the inner section and at the tip
 tipFlName = tipAr76.lis                 # cross-sections of the rounded wing tip, optional
 tipRib    = 154, 296, 439               # ribs 6, 7 and 8 of the plan in the tip: distance from the end of the outer section, optional
 
